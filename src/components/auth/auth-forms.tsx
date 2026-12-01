@@ -103,11 +103,11 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         <input
           type="password"
           autoComplete={isSignUp ? 'new-password' : 'current-password'}
-          minLength={8}
+          minLength={6}
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          placeholder={isSignUp ? 'At least 8 characters' : 'Your password'}
+          placeholder={isSignUp ? 'At least 6 characters' : 'Your password'}
           className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
         />
       </label>
