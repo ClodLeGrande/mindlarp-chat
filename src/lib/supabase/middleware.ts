@@ -4,6 +4,11 @@ import { NextResponse, type NextRequest } from 'next/server';
 const PROTECTED_PREFIXES = ['/chat', '/projects', '/skills', '/usage', '/settings'];
 const AUTH_PAGES = ['/sign-in', '/sign-up'];
 
+function cookieDomain(): string | undefined {
+  const domain = process.env.AUTH_COOKIE_DOMAIN?.trim();
+  return domain || undefined;
+}
+
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -11,6 +16,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions: cookieDomain() ? { domain: cookieDomain() } : undefined,
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -28,15 +34,14 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // Do not run code between createServerClient and getUser(): it rewrites the
-  // session cookies and a stale read can sign users out at random.
+  // Refresh the session before making any auth-based redirect decision.
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
 
-  if (!user && PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+  if (!user && PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
     const url = request.nextUrl.clone();
     url.pathname = '/sign-in';
     url.searchParams.set('next', pathname);
