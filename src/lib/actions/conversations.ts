@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 
 import { failure, type ActionResult } from '@/lib/action-result';
 import { loadSettings, requireUser } from '@/lib/auth';
+import { GATEWAY_PROVIDER } from '@/lib/models';
 import type { Conversation } from '@/lib/types';
 
 export async function createConversation(projectId?: string): Promise<ActionResult<string>> {
@@ -12,10 +13,9 @@ export async function createConversation(projectId?: string): Promise<ActionResu
     const settings = await loadSettings(user.id);
 
     let defaults = {
-      provider: '',
+      provider: GATEWAY_PROVIDER,
       model: settings.default_model,
-      provider_key_id: settings.default_provider_key_id,
-      agent_mode: settings.agent_mode,
+      mode: settings.mode,
       enabled_skills: settings.enabled_skills,
     };
 
@@ -30,8 +30,7 @@ export async function createConversation(projectId?: string): Promise<ActionResu
         defaults = {
           provider: defaults.provider,
           model: project.default_model || defaults.model,
-          provider_key_id: project.default_provider_key_id ?? defaults.provider_key_id,
-          agent_mode: project.agent_mode,
+          mode: project.mode,
           enabled_skills: project.enabled_skills,
         };
       }
@@ -72,9 +71,7 @@ export async function renameConversation(id: string, title: string): Promise<Act
 
 export async function updateConversationSettings(
   id: string,
-  patch: Partial<
-    Pick<Conversation, 'model' | 'provider' | 'provider_key_id' | 'agent_mode' | 'enabled_skills'>
-  >,
+  patch: Partial<Pick<Conversation, 'model' | 'provider' | 'mode' | 'enabled_skills'>>,
 ): Promise<ActionResult> {
   try {
     const { supabase } = await requireUser();
@@ -110,6 +107,21 @@ export async function deleteConversation(id: string): Promise<ActionResult> {
   try {
     const { supabase } = await requireUser();
     const { error } = await supabase.schema('chat').from('conversations').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    revalidatePath('/chat');
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Bulk delete; RLS keeps the operation scoped to the caller's own chats. */
+export async function deleteConversations(ids: string[]): Promise<ActionResult> {
+  try {
+    const { supabase } = await requireUser();
+    if (ids.length === 0) return { ok: true };
+    if (ids.length > 200) throw new Error('Select at most 200 chats at once.');
+    const { error } = await supabase.schema('chat').from('conversations').delete().in('id', ids);
     if (error) throw new Error(error.message);
     revalidatePath('/chat');
     return { ok: true };

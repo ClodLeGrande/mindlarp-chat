@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { loadPdfFonts } from '@/lib/ai/fonts';
 import { builtinSkill, BUILTIN_SKILLS } from '@/lib/skills';
 import { createAdminClient } from '@/lib/supabase/admin';
+import type { ChatMode } from '@/lib/types';
 
 import { saveArtifact, type ToolContext } from './artifacts';
 import { buildDocx, documentInputSchema } from './document';
@@ -25,13 +26,20 @@ const MIME = {
 const MAX_KNOWLEDGE_CHARS = 24_000;
 
 export interface BuildToolsOptions {
-  agentMode: boolean;
+  mode: ChatMode;
   enabledSkillKeys: string[];
+}
+
+const MAX_CODE_CHARS = 200_000;
+
+function codeExtension(filename: string): string {
+  const match = /\.([A-Za-z0-9]+)$/.exec(filename.trim());
+  return match ? match[1].toLowerCase() : 'txt';
 }
 
 export function buildTools(ctx: ToolContext, options: BuildToolsOptions): ToolSet {
   const enabled = new Set<string>();
-  if (options.agentMode) {
+  if (options.mode !== 'chat') {
     for (const skill of BUILTIN_SKILLS) {
       for (const name of skill.tools) enabled.add(name);
     }
@@ -42,6 +50,49 @@ export function buildTools(ctx: ToolContext, options: BuildToolsOptions): ToolSe
   }
 
   const tools: ToolSet = {};
+
+  if (options.mode === 'coding') {
+    tools.setTaskPlan = tool({
+      description:
+        'Publish or update the coding task plan. Call it first with all steps pending, then again as steps progress so the user can follow along.',
+      inputSchema: z.object({
+        goal: z.string().describe('One-sentence goal of the task'),
+        steps: z
+          .array(
+            z.object({
+              title: z.string().describe('Short step title'),
+              status: z.enum(['pending', 'in_progress', 'done']),
+            }),
+          )
+          .min(1)
+          .max(12),
+      }),
+      execute: async (input) => input,
+    });
+
+    tools.writeCodeFile = tool({
+      description:
+        'Write a complete, runnable source-code file as a downloadable artifact. Provide the full file content — no placeholders or ellipses.',
+      inputSchema: z.object({
+        filename: z.string().max(200).describe('File name with extension, e.g. src/app.ts'),
+        language: z.string().max(40).describe('Programming language, e.g. typescript, python'),
+        content: z.string().max(MAX_CODE_CHARS).describe('The complete file content'),
+      }),
+      execute: async (input) => {
+        const extension = codeExtension(input.filename);
+        return saveArtifact(ctx, {
+          kind: 'code',
+          title: input.filename,
+          bytes: Buffer.from(input.content, 'utf8'),
+          // Always text/plain: a code file named .html must never render as
+          // HTML when previewed inline from storage.
+          mimeType: 'text/plain; charset=utf-8',
+          extension,
+          meta: { filename: input.filename, language: input.language },
+        });
+      },
+    });
+  }
 
   if (enabled.has('createPresentation')) {
     tools.createPresentation = tool({

@@ -2,8 +2,9 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { UsageChart } from '@/components/usage/usage-chart';
-import { EmptyState } from '@/components/ui/misc';
+import { Badge, EmptyState } from '@/components/ui/misc';
 import { createClient } from '@/lib/supabase/server';
+import { getQuotaStatus } from '@/lib/subscription';
 import type { UsageEvent } from '@/lib/types';
 import { dailySeries, summarizeUsage, usageByModel } from '@/lib/usage';
 import { formatCompact, formatNumber } from '@/lib/utils';
@@ -29,6 +30,7 @@ export default async function UsagePage() {
   const series = dailySeries(rows);
   const models = usageByModel(rows);
   const consoleUrl = process.env.NEXT_PUBLIC_CONSOLE_URL;
+  const quota = await getQuotaStatus(user.id, user.email);
 
   const cards = [
     { label: 'Requests', value: formatNumber(totals.requests) },
@@ -59,6 +61,34 @@ export default async function UsagePage() {
             )}
           </p>
         </header>
+
+        <section className="mb-6 rounded-lg border border-line bg-raised p-5">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold">Subscription</h2>
+            <Badge tone={quota.subscription.active ? 'accent' : 'neutral'}>
+              {quota.subscription.planName}
+              {quota.subscription.active ? ' · active' : ' · free'}
+            </Badge>
+          </div>
+          <p className="text-[0.8125rem] text-muted">
+            Today: <span className="font-medium text-ink">{quota.used}</span> / {quota.limit}{' '}
+            requests · {quota.remaining} remaining. Plans sync from your MindLarp console billing.
+            {consoleUrl && (
+              <>
+                {' '}
+                <a href={`${consoleUrl}/billing`} className="text-accent hover:underline">
+                  Manage plan ↗
+                </a>
+              </>
+            )}
+          </p>
+          <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
+            <div
+              className="h-1.5 rounded-full bg-accent"
+              style={{ width: `${Math.min((quota.used / quota.limit) * 100, 100)}%` }}
+            />
+          </div>
+        </section>
 
         {rows.length === 0 ? (
           <EmptyState

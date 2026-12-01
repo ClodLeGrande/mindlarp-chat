@@ -6,28 +6,24 @@ import { ProjectIcon } from '@/components/project-icon';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
-import { Switch } from '@/components/ui/switch';
 import { Spinner } from '@/components/ui/misc';
 import { createProject, updateProject, type ProjectInput } from '@/lib/actions/projects';
-import { modelsForKey } from '@/lib/models';
+import { GATEWAY_MODELS } from '@/lib/models';
+import { MODES } from '@/lib/modes';
 import { COLOR_CLASSES, PROJECT_COLORS, PROJECT_ICONS } from '@/lib/project-options';
 import { BUILTIN_SKILLS } from '@/lib/skills';
-import type { CatalogModel, Project, ProviderKeyRef } from '@/lib/types';
+import type { ChatMode, Project } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 export function ProjectForm({
   open,
   onClose,
   project,
-  keyRefs,
-  modelsByKey,
   onSaved,
 }: {
   open: boolean;
   onClose: () => void;
   project?: Project;
-  keyRefs: ProviderKeyRef[];
-  modelsByKey: Record<string, CatalogModel[]>;
   onSaved: (id?: string) => void;
 }) {
   const [name, setName] = useState(project?.name ?? '');
@@ -35,17 +31,11 @@ export function ProjectForm({
   const [instructions, setInstructions] = useState(project?.instructions ?? '');
   const [icon, setIcon] = useState(project?.icon ?? 'folder');
   const [color, setColor] = useState(project?.color ?? 'cobalt');
-  const [keyId, setKeyId] = useState(project?.default_provider_key_id ?? '');
   const [model, setModel] = useState(project?.default_model ?? '');
-  const [agentMode, setAgentMode] = useState(project?.agent_mode ?? false);
+  const [mode, setMode] = useState<ChatMode>(project?.mode ?? 'chat');
   const [skills, setSkills] = useState<string[]>(project?.enabled_skills ?? []);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-
-  const selectedKey = keyRefs.find((key) => key.id === keyId);
-  const modelOptions = selectedKey
-    ? modelsForKey(selectedKey.provider, modelsByKey[selectedKey.id] ?? [])
-    : [];
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -59,9 +49,8 @@ export function ProjectForm({
       icon,
       color,
       default_model: model,
-      default_provider_key_id: keyId || null,
       enabled_skills: skills,
-      agent_mode: agentMode,
+      mode,
     };
 
     const result = project ? await updateProject(project.id, input) : await createProject(input);
@@ -156,33 +145,32 @@ export function ProjectForm({
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Default provider" htmlFor="project-key">
+          <Field label="Default mode" htmlFor="project-mode">
             <Select
-              id="project-key"
-              value={keyId}
-              onChange={(event) => setKeyId(event.target.value)}
+              id="project-mode"
+              value={mode}
+              onChange={(event) => setMode(event.target.value as ChatMode)}
             >
-              <option value="">Account default</option>
-              {keyRefs.map((key) => (
-                <option key={key.id} value={key.id}>
-                  {key.label}
+              {MODES.map((entry) => (
+                <option key={entry.value} value={entry.value}>
+                  {entry.label}
                 </option>
               ))}
             </Select>
           </Field>
           <Field label="Default model" htmlFor="project-model">
-            <Input
+            <Select
               id="project-model"
               value={model}
               onChange={(event) => setModel(event.target.value)}
-              placeholder="Account default"
-              list="project-model-options"
-            />
-            <datalist id="project-model-options">
-              {modelOptions.map((option) => (
-                <option key={option.id} value={option.id} />
+            >
+              <option value="">Account default</option>
+              {GATEWAY_MODELS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
               ))}
-            </datalist>
+            </Select>
           </Field>
         </div>
 
@@ -214,11 +202,6 @@ export function ProjectForm({
             })}
           </div>
         </Field>
-
-        <label className="flex items-center gap-2.5 text-sm">
-          <Switch checked={agentMode} onChange={setAgentMode} label="Agent mode by default" />
-          Agent mode by default
-        </label>
 
         {error && <p className="text-xs text-danger">{error}</p>}
         <div className="flex justify-end gap-2 border-t border-line pt-4">

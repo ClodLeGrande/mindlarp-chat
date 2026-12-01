@@ -12,13 +12,12 @@ type SettingsPatch = Partial<
     | 'display_name'
     | 'response_language'
     | 'theme'
-    | 'default_provider_key_id'
     | 'default_model'
     | 'temperature'
     | 'max_tokens'
     | 'top_p'
     | 'system_prompt'
-    | 'agent_mode'
+    | 'mode'
     | 'enabled_skills'
     | 'send_on_enter'
   >
@@ -113,7 +112,6 @@ export async function deleteAllChatData(): Promise<ActionResult> {
       'project_files',
       'projects',
       'skills',
-      'provider_keys',
     ];
     for (const table of tables) {
       const { error } = await supabase.schema('chat').from(table).delete().eq('user_id', user.id);

@@ -1,10 +1,11 @@
 import type { UIMessage } from 'ai';
 
-export type ProviderKind = 'openai' | 'anthropic' | 'google' | 'openai-compatible';
+/** Chat is plain Q&A; agent uses tools; coding is an autonomous coding agent. */
+export type ChatMode = 'chat' | 'agent' | 'coding';
 
 export type MessageStatus = 'pending' | 'streaming' | 'complete' | 'error' | 'stopped';
 
-export type ArtifactKind = 'presentation' | 'pdf' | 'document' | 'html';
+export type ArtifactKind = 'presentation' | 'pdf' | 'document' | 'html' | 'code';
 
 export type Theme = 'light' | 'dark' | 'system';
 
@@ -19,30 +20,16 @@ export interface ChatSettings {
   display_name: string;
   response_language: string;
   theme: Theme;
-  default_provider_key_id: string | null;
   default_model: string;
   temperature: number;
   max_tokens: number;
   top_p: number;
   system_prompt: string;
-  agent_mode: boolean;
+  mode: ChatMode;
   enabled_skills: string[];
   send_on_enter: boolean;
   created_at: string;
   updated_at: string;
-}
-
-export interface ProviderKey {
-  id: string;
-  user_id: string;
-  provider: ProviderKind;
-  label: string;
-  base_url: string;
-  key_hint: string;
-  models: CatalogModel[];
-  models_fetched_at: string | null;
-  created_at: string;
-  last_used_at: string | null;
 }
 
 export interface Project {
@@ -54,9 +41,8 @@ export interface Project {
   icon: string;
   color: string;
   default_model: string;
-  default_provider_key_id: string | null;
   enabled_skills: string[];
-  agent_mode: boolean;
+  mode: ChatMode;
   archived: boolean;
   created_at: string;
   updated_at: string;
@@ -81,8 +67,7 @@ export interface Conversation {
   title: string;
   provider: string;
   model: string;
-  provider_key_id: string | null;
-  agent_mode: boolean;
+  mode: ChatMode;
   enabled_skills: string[];
   pinned: boolean;
   archived: boolean;
@@ -156,18 +141,10 @@ export interface UsageEvent {
   total_tokens: number;
   latency_ms: number;
   agent_mode: boolean;
+  mode: ChatMode;
   skills: string[];
   status: string;
   created_at: string;
-}
-
-/** Reference to a stored provider key. `env:*` ids use server-side env keys. */
-export interface ProviderKeyRef {
-  id: string;
-  provider: ProviderKind;
-  label: string;
-  baseUrl: string;
-  source: 'user' | 'env';
 }
 
 export interface ArtifactToolOutput {

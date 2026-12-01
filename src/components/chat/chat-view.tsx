@@ -8,23 +8,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Composer } from '@/components/chat/composer';
 import { MessageItem } from '@/components/chat/message-item';
+import { ModePicker } from '@/components/chat/mode-picker';
 import { ModelPicker } from '@/components/chat/model-picker';
 import { SkillsPicker } from '@/components/chat/skills-picker';
-import { TOOL_LABELS } from '@/components/chat/tool-part';
+import { TaskPlanCard, TOOL_LABELS, type TaskPlan } from '@/components/chat/tool-part';
 import { ProjectIcon } from '@/components/project-icon';
-import { Switch } from '@/components/ui/switch';
-import { AgentSteps, Spinner } from '@/components/ui/misc';
+import { AgentSteps, CodingSteps, Spinner } from '@/components/ui/misc';
 import { updateConversationSettings } from '@/lib/actions/conversations';
+import { CODE_MODEL, DEFAULT_MODEL, GATEWAY_PROVIDER } from '@/lib/models';
+import { isAgentMode, modeMeta } from '@/lib/modes';
 import { colorClasses } from '@/lib/project-options';
-import type {
-  CatalogModel,
-  ChatUIMessage,
-  Conversation,
-  Project,
-  ProviderKeyRef,
-  ProviderKind,
-  Skill,
-} from '@/lib/types';
+import type { ChatMode, ChatUIMessage, Conversation, Project, Skill } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const SUGGESTIONS = [
@@ -37,24 +31,19 @@ const SUGGESTIONS = [
 export function ChatView({
   conversation,
   initialMessages,
-  keyRefs,
-  modelsByKey,
   customSkills,
   project,
   sendOnEnter,
 }: {
   conversation: Conversation;
   initialMessages: ChatUIMessage[];
-  keyRefs: ProviderKeyRef[];
-  modelsByKey: Record<string, CatalogModel[]>;
   customSkills: Pick<Skill, 'id' | 'name' | 'description'>[];
   project: Pick<Project, 'id' | 'name' | 'icon' | 'color'> | null;
   sendOnEnter: boolean;
 }) {
   const router = useRouter();
-  const [providerKeyId, setProviderKeyId] = useState(conversation.provider_key_id);
   const [model, setModel] = useState(conversation.model);
-  const [agentMode, setAgentMode] = useState(conversation.agent_mode);
+  const [mode, setMode] = useState<ChatMode>(conversation.mode);
   const [enabledSkills, setEnabledSkills] = useState(conversation.enabled_skills);
   const [actionError, setActionError] = useState('');
 
@@ -69,7 +58,9 @@ export function ChatView({
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
 
-  const agentWorking = streaming && agentMode;
+  const agentWorking = streaming && isAgentMode(mode);
+  const coding = mode === 'coding';
+
   const activeToolLabel = useMemo(() => {
     if (!agentWorking) return '';
     const last = messages[messages.length - 1];
@@ -82,6 +73,22 @@ export function ChatView({
     const name = 'toolName' in running ? running.toolName : running.type.replace(/^tool-/, '');
     return TOOL_LABELS[name] ?? name;
   }, [agentWorking, messages]);
+
+  const latestPlan = useMemo<TaskPlan | null>(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      for (const part of messages[i].parts) {
+        if (
+          isToolUIPart(part) &&
+          part.type === 'tool-setTaskPlan' &&
+          part.state === 'output-available'
+        ) {
+          const output = part.output as TaskPlan | undefined;
+          if (output?.steps) return output;
+        }
+      }
+    }
+    return null;
+  }, [messages]);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -101,18 +108,15 @@ export function ChatView({
   }, [error]);
 
   async function patchConversation(
-    patch: Partial<
-      Pick<Conversation, 'model' | 'provider' | 'provider_key_id' | 'agent_mode' | 'enabled_skills'>
-    >,
+    patch: Partial<Pick<Conversation, 'model' | 'provider' | 'mode' | 'enabled_skills'>>,
   ) {
     const result = await updateConversationSettings(conversation.id, patch);
     if (!result.ok) setActionError(result.error);
   }
 
-  function handleSelectModel(keyId: string, provider: ProviderKind, nextModel: string) {
-    setProviderKeyId(keyId);
+  function handleSelectModel(nextModel: string) {
     setModel(nextModel);
-    void patchConversation({ provider_key_id: keyId, provider, model: nextModel });
+    void patchConversation({ provider: GATEWAY_PROVIDER, model: nextModel });
   }
 
   function handleToggleSkill(key: string) {
@@ -123,9 +127,15 @@ export function ChatView({
     void patchConversation({ enabled_skills: next });
   }
 
-  function handleToggleAgent(next: boolean) {
-    setAgentMode(next);
-    void patchConversation({ agent_mode: next });
+  function handleModeChange(next: ChatMode) {
+    setMode(next);
+    const patch: Partial<Pick<Conversation, 'mode' | 'model' | 'provider'>> = { mode: next };
+    if (next === 'coding' && (!model || model === DEFAULT_MODEL)) {
+      setModel(CODE_MODEL);
+      patch.model = CODE_MODEL;
+      patch.provider = GATEWAY_PROVIDER;
+    }
+    void patchConversation(patch);
   }
 
   function handleSend(text: string, files: File[]) {
@@ -136,10 +146,21 @@ export function ChatView({
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className={cn('flex h-full flex-col', coding && 'mode-coding-shell')}>
       {/* Thread header */}
       <header className="flex items-center gap-2 border-b border-line px-4 py-2.5 md:px-6">
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{conversation.title}</h1>
+        {isAgentMode(mode) && (
+          <span
+            className={cn(
+              'flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium',
+              coding ? 'mode-coding-badge' : 'bg-accent-soft text-accent',
+            )}
+          >
+            {coding ? <CodingSteps /> : <AgentSteps />}
+            {modeMeta(mode).label}
+          </span>
+        )}
         {project && (
           <a
             href={`/projects/${project.id}`}
@@ -156,7 +177,7 @@ export function ChatView({
       </header>
 
       {(errorMessage || actionError) && (
-        <div className="flex items-start gap-2 border-b border-line bg-accent-soft/40 px-4 py-2.5 text-[0.8125rem] md:px-6">
+        <div className="rise-in flex items-start gap-2 border-b border-line bg-accent-soft/40 px-4 py-2.5 text-[0.8125rem] md:px-6">
           <AlertCircle size={15} className="mt-0.5 shrink-0 text-danger" />
           <p className="flex-1">{errorMessage || actionError}</p>
           <button
@@ -181,9 +202,19 @@ export function ChatView({
           stickToBottom.current =
             element.scrollHeight - element.scrollTop - element.clientHeight < 80;
         }}
-        className="min-h-0 flex-1 overflow-y-auto"
+        className="relative min-h-0 flex-1 overflow-y-auto"
       >
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 md:px-6">
+        {isAgentMode(mode) && (
+          <div
+            aria-hidden
+            className={cn(
+              'agent-ambient',
+              coding ? 'agent-ambient-coding' : 'agent-ambient-agent',
+              agentWorking && 'agent-ambient-active',
+            )}
+          />
+        )}
+        <div className="relative mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 md:px-6">
           {messages.length === 0 ? (
             <div className="flex flex-col items-center gap-6 py-14 text-center">
               <div>
@@ -218,7 +249,11 @@ export function ChatView({
           )}
           {status === 'submitted' && (
             <div className="flex items-center gap-2 text-sm text-muted">
-              {agentMode ? (
+              {coding ? (
+                <>
+                  <CodingSteps /> Coding agent is planning…
+                </>
+              ) : isAgentMode(mode) ? (
                 <>
                   <AgentSteps /> Agent is planning…
                 </>
@@ -235,12 +270,23 @@ export function ChatView({
       {/* Composer */}
       <div className="border-t border-line bg-paper px-4 py-3 md:px-6">
         <div className="mx-auto w-full max-w-3xl">
+          {coding && latestPlan && <TaskPlanCard plan={latestPlan} className="mb-2" />}
           {agentWorking && (
-            <div className="rise-in mb-2 flex items-center gap-2.5 rounded-md border border-accent/30 bg-accent-soft/60 px-3 py-1.5 text-xs font-medium text-accent">
-              <AgentSteps />
+            <div
+              className={cn(
+                'rise-in mb-2 flex items-center gap-2.5 rounded-md border px-3 py-1.5 text-xs font-medium',
+                coding
+                  ? 'mode-coding-banner border-accent/30 bg-accent-soft/60 text-accent'
+                  : 'border-accent/30 bg-accent-soft/60 text-accent',
+              )}
+            >
+              {coding ? <CodingSteps /> : <AgentSteps />}
               <span>{activeToolLabel ? `${activeToolLabel}…` : 'Agent is working…'}</span>
               <span
-                className="agent-track ml-auto h-0.5 w-16 rounded-full bg-accent/20"
+                className={cn(
+                  'ml-auto h-0.5 w-16 rounded-full bg-accent/20',
+                  coding ? 'mode-coding-track' : 'agent-track',
+                )}
                 aria-hidden
               />
             </div>
@@ -253,38 +299,19 @@ export function ChatView({
             autoFocus
             toolbar={
               <>
-                <ModelPicker
-                  keyRefs={keyRefs}
-                  modelsByKey={modelsByKey}
-                  currentKeyId={providerKeyId}
-                  currentModel={model}
-                  onSelect={handleSelectModel}
-                />
+                <ModelPicker currentModel={model} onSelect={handleSelectModel} />
                 <SkillsPicker
                   enabled={enabledSkills}
                   customSkills={customSkills}
                   onToggle={handleToggleSkill}
                 />
-                <label
-                  className={cn(
-                    'flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors',
-                    agentMode
-                      ? 'border-accent/40 bg-accent-soft text-accent'
-                      : 'border-line bg-raised text-ink',
-                  )}
-                >
-                  <Switch checked={agentMode} onChange={handleToggleAgent} label="Agent mode" />
-                  Agent
-                  {agentMode && (
-                    <span className="agent-dot h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
-                  )}
-                </label>
+                <ModePicker mode={mode} onChange={handleModeChange} />
               </>
             }
           />
           <p className="mt-2 text-center text-[0.6875rem] text-muted">
-            {agentMode
-              ? 'Agent mode: the model can use tools and create files.'
+            {isAgentMode(mode)
+              ? modeMeta(mode).description
               : 'Enter to send · Shift+Enter for a new line'}
           </p>
         </div>

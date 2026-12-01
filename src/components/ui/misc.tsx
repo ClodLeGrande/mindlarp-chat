@@ -28,6 +28,21 @@ export function AgentSteps({ className }: { className?: string }) {
   );
 }
 
+/** Coding-agent activity indicator: a scanning caret over three code bars. */
+export function CodingSteps({ className }: { className?: string }) {
+  return (
+    <span
+      role="status"
+      aria-label="Coding agent working"
+      className={cn('coding-steps inline-flex items-end gap-[3px] text-accent', className)}
+    >
+      <span className="h-2 w-1 rounded-[1px] bg-current" />
+      <span className="h-3 w-1 rounded-[1px] bg-current" />
+      <span className="h-1.5 w-1 rounded-[1px] bg-current" />
+    </span>
+  );
+}
+
 export function EmptyState({
   title,
   description,

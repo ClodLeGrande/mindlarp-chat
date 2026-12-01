@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import type { ChatUIMessage, Conversation, MessageRow, MessageStatus } from '@/lib/types';
+import type { ChatMode, ChatUIMessage, Conversation, MessageRow, MessageStatus } from '@/lib/types';
 
 const SIGNED_URL_TTL = 3600;
 const ATTACHMENT_BUCKET = 'chat-attachments';
@@ -197,6 +197,7 @@ export async function recordUsage(event: {
   completionTokens: number;
   latencyMs: number;
   agentMode: boolean;
+  mode: ChatMode;
   skills: string[];
   status: string;
 }) {
@@ -214,6 +215,7 @@ export async function recordUsage(event: {
       total_tokens: event.promptTokens + event.completionTokens,
       latency_ms: event.latencyMs,
       agent_mode: event.agentMode,
+      mode: event.mode,
       skills: event.skills,
       status: event.status,
     });

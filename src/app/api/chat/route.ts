@@ -7,7 +7,7 @@ import {
   validateUIMessages,
 } from 'ai';
 
-import { resolveKey, touchKeyUsage } from '@/lib/ai/keys';
+import { resolveGatewayKey } from '@/lib/ai/gateway';
 import { resolveLanguageModel } from '@/lib/ai/providers';
 import { buildSystemPrompt } from '@/lib/ai/system-prompt';
 import { buildTools } from '@/lib/ai/tools';
@@ -21,8 +21,9 @@ import {
   recordUsage,
   touchConversation,
 } from '@/lib/chat-store';
-import { SUGGESTED_MODELS } from '@/lib/models';
+import { CODE_MODEL, DEFAULT_MODEL, GATEWAY_PROVIDER } from '@/lib/models';
 import { builtinSkill, BUILTIN_SKILLS } from '@/lib/skills';
+import { getQuotaStatus } from '@/lib/subscription';
 import { createClient } from '@/lib/supabase/server';
 import type { ChatUIMessage, Project, ProjectFile, Skill } from '@/lib/types';
 import { titleFromText } from '@/lib/utils';
@@ -52,21 +53,32 @@ export async function POST(request: Request) {
   }
 
   const settings = await loadSettings(user.id);
-  const key = await resolveKey(conversation, settings.default_provider_key_id);
-  if (!key) {
+  const gateway = resolveGatewayKey();
+  if (!gateway) {
     return Response.json(
-      {
-        error: 'No API key configured. Add one in Settings → Providers, or pick a server default.',
-      },
-      { status: 400 },
+      { error: 'The model service is not configured yet. Please try again later.' },
+      { status: 503 },
     );
   }
 
-  const modelId =
-    conversation.model || settings.default_model || SUGGESTED_MODELS[key.provider][0]?.id || '';
-  if (!modelId) {
-    return Response.json({ error: 'No model selected for this chat.' }, { status: 400 });
+  const quota = await getQuotaStatus(user.id, user.email);
+  if (!quota.allowed) {
+    return Response.json(
+      {
+        error: `Daily limit reached (${quota.limit} requests on the ${quota.subscription.planName} plan). Upgrade in the console billing page to raise it.`,
+        code: 'quota_exceeded',
+        limit: quota.limit,
+        used: quota.used,
+        plan: quota.subscription.planName,
+      },
+      { status: 429 },
+    );
   }
+
+  const mode = conversation.mode;
+  const modelId =
+    conversation.model ||
+    (mode === 'coding' ? CODE_MODEL : settings.default_model || DEFAULT_MODEL);
 
   let project: Project | null = null;
   let projectFiles: ProjectFile[] = [];
@@ -114,13 +126,13 @@ export async function POST(request: Request) {
     })),
   };
   const tools = buildTools(toolContext, {
-    agentMode: conversation.agent_mode,
+    mode,
     enabledSkillKeys: builtinKeys,
   });
   // Validate persisted history against the full tool set so older tool parts
   // stay readable even when a skill is currently disabled.
   const validationTools = buildTools(toolContext, {
-    agentMode: true,
+    mode: 'coding',
     enabledSkillKeys: BUILTIN_SKILLS.map((skill) => skill.key),
   });
 
@@ -160,7 +172,7 @@ export async function POST(request: Request) {
     projectFiles,
     enabledSkillKeys: builtinKeys,
     customSkills,
-    agentMode: conversation.agent_mode,
+    mode,
   });
 
   const startedAt = Date.now();
@@ -168,15 +180,14 @@ export async function POST(request: Request) {
 
   const result = streamText({
     model: resolveLanguageModel({
-      provider: key.provider,
       model: modelId,
-      apiKey: key.apiKey,
-      baseUrl: key.baseUrl,
+      apiKey: gateway.apiKey,
+      baseUrl: gateway.baseUrl,
     }),
     system,
     messages: await convertToModelMessages(validated),
     tools,
-    stopWhen: stepCountIs(conversation.agent_mode ? 12 : 6),
+    stopWhen: stepCountIs(mode === 'coding' ? 24 : mode === 'agent' ? 12 : 6),
     temperature: settings.temperature,
     maxOutputTokens: settings.max_tokens,
     topP: settings.top_p,
@@ -202,7 +213,7 @@ export async function POST(request: Request) {
         const status = streamError ? 'error' : isAborted ? 'stopped' : 'complete';
 
         await persistAssistantMessage(conversation.id, user.id, responseMessage, {
-          provider: key.provider,
+          provider: GATEWAY_PROVIDER,
           model: modelId,
           status,
           error: streamError ?? undefined,
@@ -212,16 +223,16 @@ export async function POST(request: Request) {
         await recordUsage({
           userId: user.id,
           conversationId: conversation.id,
-          provider: key.provider,
+          provider: GATEWAY_PROVIDER,
           model: modelId,
           promptTokens,
           completionTokens,
           latencyMs: Date.now() - startedAt,
-          agentMode: conversation.agent_mode,
+          agentMode: mode !== 'chat',
+          mode,
           skills: conversation.enabled_skills,
           status,
         });
-        await touchKeyUsage(key.keyId);
         await touchConversation(conversation.id);
       },
     }),

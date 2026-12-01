@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 
 import { GenerationForm } from '@/components/settings/generation-form';
 import { loadSettings } from '@/lib/auth';
-import { loadProviderCatalog } from '@/lib/page-data';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Generation settings' };
@@ -15,16 +14,7 @@ export default async function GenerationSettingsPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
 
-  const [settings, catalog] = await Promise.all([
-    loadSettings(user.id),
-    loadProviderCatalog(user.id),
-  ]);
+  const settings = await loadSettings(user.id);
 
-  return (
-    <GenerationForm
-      settings={settings}
-      keyRefs={catalog.keyRefs}
-      modelsByKey={catalog.modelsByKey}
-    />
-  );
+  return <GenerationForm settings={settings} />;
 }

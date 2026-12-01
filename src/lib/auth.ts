@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { DEFAULT_MODEL } from '@/lib/models';
 import { createClient } from '@/lib/supabase/server';
 import type { ChatSettings } from '@/lib/types';
 
@@ -16,13 +17,12 @@ export const DEFAULT_SETTINGS: Omit<ChatSettings, 'user_id' | 'created_at' | 'up
   display_name: '',
   response_language: 'en',
   theme: 'system',
-  default_provider_key_id: null,
-  default_model: '',
+  default_model: DEFAULT_MODEL,
   temperature: 0.7,
   max_tokens: 4096,
   top_p: 1,
   system_prompt: '',
-  agent_mode: false,
+  mode: 'chat',
   enabled_skills: [],
   send_on_enter: true,
 };

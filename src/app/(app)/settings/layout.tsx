@@ -7,7 +7,6 @@ import { cn } from '@/lib/utils';
 
 const SECTIONS = [
   { href: '/settings', label: 'General' },
-  { href: '/settings/providers', label: 'Providers & keys' },
   { href: '/settings/generation', label: 'Generation' },
   { href: '/settings/appearance', label: 'Appearance' },
   { href: '/settings/data', label: 'Data & export' },

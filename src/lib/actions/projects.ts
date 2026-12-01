@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 
 import { failure, type ActionResult } from '@/lib/action-result';
 import { requireUser } from '@/lib/auth';
+import type { ChatMode } from '@/lib/types';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 200_000;
@@ -16,9 +17,8 @@ export interface ProjectInput {
   icon: string;
   color: string;
   default_model: string;
-  default_provider_key_id: string | null;
   enabled_skills: string[];
-  agent_mode: boolean;
+  mode: ChatMode;
 }
 
 export async function createProject(input: ProjectInput): Promise<ActionResult<string>> {

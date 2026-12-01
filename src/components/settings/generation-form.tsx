@@ -4,19 +4,10 @@ import { useState } from 'react';
 
 import { SaveBar, useSettingsSave } from '@/components/settings/settings-form';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
-import { modelsForKey } from '@/lib/models';
-import type { CatalogModel, ChatSettings, ProviderKeyRef } from '@/lib/types';
+import { GATEWAY_MODELS } from '@/lib/models';
+import type { ChatSettings } from '@/lib/types';
 
-export function GenerationForm({
-  settings,
-  keyRefs,
-  modelsByKey,
-}: {
-  settings: ChatSettings;
-  keyRefs: ProviderKeyRef[];
-  modelsByKey: Record<string, CatalogModel[]>;
-}) {
-  const [keyId, setKeyId] = useState(settings.default_provider_key_id ?? '');
+export function GenerationForm({ settings }: { settings: ChatSettings }) {
   const [model, setModel] = useState(settings.default_model);
   const [temperature, setTemperature] = useState(settings.temperature);
   const [topP, setTopP] = useState(settings.top_p);
@@ -24,39 +15,21 @@ export function GenerationForm({
   const [systemPrompt, setSystemPrompt] = useState(settings.system_prompt);
   const { save, pending, saved, error } = useSettingsSave();
 
-  const selectedKey = keyRefs.find((key) => key.id === keyId);
-  const modelOptions = selectedKey
-    ? modelsForKey(selectedKey.provider, modelsByKey[selectedKey.id] ?? [])
-    : [];
-
   return (
     <div className="flex max-w-xl flex-col gap-5">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Default provider" htmlFor="default-key">
-          <Select id="default-key" value={keyId} onChange={(event) => setKeyId(event.target.value)}>
-            <option value="">None — pick per chat</option>
-            {keyRefs.map((key) => (
-              <option key={key.id} value={key.id}>
-                {key.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Default model" htmlFor="default-model">
-          <Input
-            id="default-model"
-            value={model}
-            onChange={(event) => setModel(event.target.value)}
-            placeholder="e.g. gpt-5.2"
-            list="default-model-options"
-          />
-          <datalist id="default-model-options">
-            {modelOptions.map((option) => (
-              <option key={option.id} value={option.id} />
-            ))}
-          </datalist>
-        </Field>
-      </div>
+      <Field
+        label="Default model"
+        htmlFor="default-model"
+        hint="MindLarp models served through the shared gateway."
+      >
+        <Select id="default-model" value={model} onChange={(event) => setModel(event.target.value)}>
+          {GATEWAY_MODELS.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
 
       <Field label={`Temperature — ${temperature.toFixed(1)}`} htmlFor="temperature">
         <input
@@ -87,7 +60,7 @@ export function GenerationForm({
       <Field
         label="Max output tokens"
         htmlFor="max-tokens"
-        hint="Upper bound per response; providers may cap this further."
+        hint="Upper bound per response; the gateway may cap this further."
       >
         <Input
           id="max-tokens"
@@ -119,7 +92,6 @@ export function GenerationForm({
         error={error}
         onSave={() =>
           void save({
-            default_provider_key_id: keyId || null,
             default_model: model,
             temperature,
             top_p: topP,

@@ -6,6 +6,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  PanelLeftOpen,
   Settings,
   Sun,
   Wand2,
@@ -20,6 +21,15 @@ import { Popover } from '@/components/ui/popover';
 import { useMounted, useTheme } from '@/components/theme-provider';
 import type { Conversation, Project } from '@/lib/types';
 import { cn } from '@/lib/utils';
+
+function readStoredSidebar(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem('mindlarp.sidebarCollapsed') === '1';
+  } catch {
+    return false;
+  }
+}
 
 const NAV = [
   { href: '/chat', label: 'Chats', icon: MessageSquare },
@@ -46,7 +56,17 @@ export function AppShell({
   const { resolved, setTheme } = useTheme();
   const mounted = useMounted();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readStoredSidebar);
   const isChatArea = pathname.startsWith('/chat');
+
+  function setSidebar(next: boolean) {
+    setSidebarCollapsed(next);
+    try {
+      localStorage.setItem('mindlarp.sidebarCollapsed', next ? '1' : '0');
+    } catch {
+      // Private mode: collapse stays for this session only.
+    }
+  }
 
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -145,17 +165,50 @@ export function AppShell({
         </div>
       </nav>
 
-      {/* Conversation sidebar (desktop) */}
+      {/* Conversation sidebar (desktop) — width animates on collapse/expand */}
       {isChatArea && (
-        <aside className="hidden w-72 shrink-0 border-r border-line bg-surface md:block">
-          <ConversationSidebar conversations={conversations} projects={projects} />
+        <aside
+          className={cn(
+            'relative hidden shrink-0 overflow-hidden border-r border-line bg-surface transition-[width] duration-300 ease-in-out motion-reduce:transition-none md:block',
+            mounted && sidebarCollapsed ? 'w-12' : 'w-72',
+          )}
+        >
+          <div
+            className={cn(
+              'absolute inset-0 w-72 transition-opacity duration-200 motion-reduce:transition-none',
+              mounted && sidebarCollapsed ? 'pointer-events-none opacity-0' : 'opacity-100',
+            )}
+          >
+            <ConversationSidebar
+              conversations={conversations}
+              projects={projects}
+              onCollapse={() => setSidebar(true)}
+            />
+          </div>
+          <div
+            className={cn(
+              'absolute inset-0 flex w-12 flex-col items-center py-3 transition-opacity duration-200 motion-reduce:transition-none',
+              mounted && sidebarCollapsed ? 'opacity-100' : 'pointer-events-none opacity-0',
+            )}
+          >
+            <button
+              type="button"
+              onClick={() => setSidebar(false)}
+              title="Show chats"
+              aria-label="Show chats"
+              aria-expanded={mounted && sidebarCollapsed ? false : true}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink"
+            >
+              <PanelLeftOpen size={17} />
+            </button>
+          </div>
         </aside>
       )}
 
       {/* Mobile drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden">
-          <div className="w-80 max-w-[85vw] border-r border-line bg-surface">
+          <div className="drawer-in w-80 max-w-[85vw] border-r border-line bg-surface">
             <div className="flex items-center justify-between border-b border-line px-3 py-2">
               <span className="font-display text-lg">MindLarp Chat</span>
               <button
@@ -198,7 +251,7 @@ export function AppShell({
           <button
             type="button"
             aria-label="Close menu overlay"
-            className="flex-1 cursor-default bg-black/40"
+            className="fade-in flex-1 cursor-default bg-black/40"
             onClick={() => setDrawerOpen(false)}
           />
         </div>

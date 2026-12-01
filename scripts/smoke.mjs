@@ -6,18 +6,29 @@
  *   node scripts/smoke.mjs
  *
  * Signs in the seeded demo user through @supabase/ssr (same cookie flow as the
- * app), creates a conversation with a mock provider key, streams a chat reply,
- * then runs an agent-mode request that must produce a real PDF artifact.
+ * app), creates a conversation, streams a chat reply through the gateway, then
+ * runs an agent-mode request that must produce a real PDF artifact.
+ *
+ * Point the gateway at the mock provider for local runs:
+ *   MINDLARP_API_KEY=mock-key MINDLARP_GATEWAY_BASE_URL=http://localhost:8787/v1
  */
-import { createCipheriv, randomBytes, scryptSync } from 'node:crypto';
 import { createServerClient } from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
+
+// Ignore placeholder values (e.g. "replace-with-anon-key" from a template .env
+// that may be present in the shell environment); fall back to the local stack.
+function envOr(name, fallback) {
+  const value = process.env[name];
+  return value && !value.startsWith('replace-with') ? value : fallback;
+}
 
 const APP = process.env.SMOKE_APP_URL ?? 'http://localhost:3000';
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? 'http://127.0.0.1:56321';
-const ANON_KEY =
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? 'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH';
-const ENCRYPTION_SECRET =
-  process.env.KEY_ENCRYPTION_SECRET ?? '9ZNhLlPoavJVKUIYZQplTklUoSgL2y8fyB5/V84EsQA=';
+const SUPABASE_URL = envOr('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:56321');
+const ANON_KEY = envOr(
+  'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH',
+);
+const SERVICE_KEY = envOr('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz');
 
 const DEMO_EMAIL = 'demo@mindlarp.local';
 const DEMO_PASSWORD = 'demo-password-123';
@@ -54,15 +65,6 @@ async function appFetch(path, init = {}) {
   });
 }
 
-// --- same AES-256-GCM scheme as src/lib/crypto.ts ---------------------------
-function encryptKey(plaintext) {
-  const key = scryptSync(ENCRYPTION_SECRET, 'mindlarp-chat.provider-keys.v1', 32);
-  const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
-  const ciphertext = Buffer.concat([cipher.update(plaintext, 'utf8'), cipher.final()]);
-  return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString('base64');
-}
-
 const { data: auth, error: authError } = await supabase.auth.signInWithPassword({
   email: DEMO_EMAIL,
   password: DEMO_PASSWORD,
@@ -75,30 +77,7 @@ const chatPage = await appFetch('/chat');
 if (![200, 307, 302].includes(chatPage.status)) fail(`/chat returned ${chatPage.status}`);
 ok('/chat responds');
 
-// --- conversation + mock provider key via PostgREST -------------------------
-const keyResponse = await fetch(`${SUPABASE_URL}/rest/v1/provider_keys`, {
-  method: 'POST',
-  headers: {
-    apikey: ANON_KEY,
-    authorization: `Bearer ${auth.session.access_token}`,
-    'content-type': 'application/json',
-    'accept-profile': 'chat',
-    'content-profile': 'chat',
-    prefer: 'return=representation',
-  },
-  body: JSON.stringify({
-    user_id: userId,
-    provider: 'openai-compatible',
-    label: 'Mock provider',
-    base_url: 'http://localhost:8787/v1',
-    encrypted_key: encryptKey('mock-key'),
-    key_hint: 'moc…key',
-  }),
-});
-if (!keyResponse.ok) fail(`create key: ${keyResponse.status} ${await keyResponse.text()}`);
-const [providerKey] = await keyResponse.json();
-ok('provider key stored (encrypted)');
-
+// --- conversation via PostgREST (gateway key lives in server env) -----------
 async function createConversation(patch) {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/conversations`, {
     method: 'POST',
@@ -113,9 +92,8 @@ async function createConversation(patch) {
     body: JSON.stringify({
       user_id: userId,
       title: 'New chat',
-      provider: 'openai-compatible',
+      provider: 'mindlarp',
       model: 'mock-1',
-      provider_key_id: providerKey.id,
       ...patch,
     }),
   });
@@ -193,7 +171,7 @@ if (usage.length !== 1 || usage[0].total_tokens <= 0) fail('usage event missing 
 ok(`usage recorded (${usage[0].total_tokens} tokens)`);
 
 // --- 2. agent mode produces a PDF artifact ----------------------------------
-const agentConversation = await createConversation({ agent_mode: true, enabled_skills: ['pdf'] });
+const agentConversation = await createConversation({ mode: 'agent', enabled_skills: ['pdf'] });
 const agentStream = await sendAndCollect(agentConversation, 'Please write a PDF report');
 if (!agentStream.raw.includes('createPdf')) fail('agent stream did not call createPdf');
 ok('agent called createPdf');
@@ -223,21 +201,18 @@ ok('artifact downloads as a valid PDF');
 // --- 3. SSO handoff ----------------------------------------------------------
 const { randomToken, sha256Hex } = await import('./smoke-crypto.mjs');
 const token = randomToken();
-const handoffInsert = await fetch(`${SUPABASE_URL}/rest/v1/sso_handoffs`, {
-  method: 'POST',
-  headers: {
-    apikey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz',
-    authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY ?? 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz'}`,
-    'content-type': 'application/json',
-  },
-  body: JSON.stringify({
-    token_hash: sha256Hex(token),
-    email: DEMO_EMAIL,
-    display_name: 'Demo User',
-    expires_at: new Date(Date.now() + 60_000).toISOString(),
-  }),
+// Use the supabase client (not a raw Bearer fetch): it handles the local
+// sb_secret_ service key format, which PostgREST rejects as a JWT.
+const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false },
 });
-if (!handoffInsert.ok) fail(`handoff insert: ${await handoffInsert.text()}`);
+const { error: handoffError } = await admin.from('sso_handoffs').insert({
+  token_hash: sha256Hex(token),
+  email: DEMO_EMAIL,
+  display_name: 'Demo User',
+  expires_at: new Date(Date.now() + 60_000).toISOString(),
+});
+if (handoffError) fail(`handoff insert: ${handoffError.message}`);
 
 const handoff = await appFetch(`/auth/handoff?token=${token}`);
 if (![302, 307].includes(handoff.status)) fail(`handoff: ${handoff.status}`);

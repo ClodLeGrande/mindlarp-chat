@@ -32,8 +32,18 @@ export default async function IntegrationPage() {
       badge: 'active',
     },
     {
-      title: 'Google / GitHub sign-in',
-      body: 'Direct OAuth with the same regular client ids as mindlarp.com — Supabase OAuth providers are not involved. Accounts are matched by verified email across the site, the console and this chat.',
+      title: 'Sign-in',
+      body: 'Google / GitHub / Discord via Supabase OAuth, plus email and password. Accounts are matched by verified email across the site, the console and this chat.',
+      badge: 'active',
+    },
+    {
+      title: 'Shared model gateway',
+      body: 'Every chat uses the MindLarp OpenAI-compatible gateway (mindlarp.com/v1) with one server-side key. Models: MindLarp-Larp-1 and MindLarp-Larp-1-Code. No per-user API keys.',
+      badge: 'active',
+    },
+    {
+      title: 'Subscription sync',
+      body: 'Your plan is read from the site billing record (public.users.billing) by verified email. The daily request limit follows the plan: Developer 50, Pro 500, Plus 2500, Studio 10000. Buy or renew in the console billing page.',
       badge: 'active',
     },
     {

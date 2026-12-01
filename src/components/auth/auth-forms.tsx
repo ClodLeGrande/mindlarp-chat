@@ -111,8 +111,19 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
         />
       </label>
-      {error && <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">{error}</p>}
-      {message && <p role="status" className="rounded-md border border-line px-3 py-2 text-xs text-muted">{message}</p>}
+      {error && (
+        <p
+          role="alert"
+          className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger"
+        >
+          {error}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="rounded-md border border-line px-3 py-2 text-xs text-muted">
+          {message}
+        </p>
+      )}
       <button
         type="submit"
         disabled={busy}
@@ -141,7 +152,9 @@ export function SignInForm() {
       <OAuthButtons />
       <p className="text-center text-sm text-muted">
         New here?{' '}
-        <Link href="/sign-up" className="text-accent hover:underline">Create an account</Link>
+        <Link href="/sign-up" className="text-accent hover:underline">
+          Create an account
+        </Link>
       </p>
     </div>
   );
@@ -152,7 +165,9 @@ export function SignUpForm() {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="font-display text-3xl">Create account</h1>
-        <p className="mt-1 text-sm text-muted">Use your email and a password, or continue with a provider.</p>
+        <p className="mt-1 text-sm text-muted">
+          Use your email and a password, or continue with a provider.
+        </p>
       </div>
       <AuthError />
       <PasswordForm mode="sign-up" />
@@ -164,7 +179,9 @@ export function SignUpForm() {
       <OAuthButtons />
       <p className="text-center text-sm text-muted">
         Already registered?{' '}
-        <Link href="/sign-in" className="text-accent hover:underline">Sign in</Link>
+        <Link href="/sign-in" className="text-accent hover:underline">
+          Sign in
+        </Link>
       </p>
     </div>
   );

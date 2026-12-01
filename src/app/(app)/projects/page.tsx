@@ -5,7 +5,6 @@ import { redirect } from 'next/navigation';
 import { ProjectIcon } from '@/components/project-icon';
 import { NewProjectButton } from '@/components/projects/project-actions';
 import { EmptyState } from '@/components/ui/misc';
-import { loadProviderCatalog } from '@/lib/page-data';
 import { colorClasses } from '@/lib/project-options';
 import { createClient } from '@/lib/supabase/server';
 import type { Project } from '@/lib/types';
@@ -20,15 +19,12 @@ export default async function ProjectsPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
 
-  const [{ data: projects }, catalog] = await Promise.all([
-    supabase
-      .schema('chat')
-      .from('projects')
-      .select('*, conversations(count)')
-      .eq('archived', false)
-      .order('updated_at', { ascending: false }),
-    loadProviderCatalog(user.id),
-  ]);
+  const { data: projects } = await supabase
+    .schema('chat')
+    .from('projects')
+    .select('*, conversations(count)')
+    .eq('archived', false)
+    .order('updated_at', { ascending: false });
 
   const rows = (projects ?? []) as (Project & { conversations: { count: number }[] })[];
 
@@ -44,7 +40,7 @@ export default async function ProjectsPage() {
               and defaults.
             </p>
           </div>
-          <NewProjectButton keyRefs={catalog.keyRefs} modelsByKey={catalog.modelsByKey} />
+          <NewProjectButton />
         </header>
 
         {rows.length === 0 ? (

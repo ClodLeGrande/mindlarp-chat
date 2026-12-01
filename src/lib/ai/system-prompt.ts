@@ -1,5 +1,5 @@
 import { builtinSkill } from '@/lib/skills';
-import type { ChatSettings, Project, ProjectFile, Skill } from '@/lib/types';
+import type { ChatMode, ChatSettings, Project, ProjectFile, Skill } from '@/lib/types';
 
 export interface SystemPromptInput {
   settings: Pick<ChatSettings, 'system_prompt' | 'response_language'>;
@@ -7,7 +7,7 @@ export interface SystemPromptInput {
   projectFiles?: Pick<ProjectFile, 'name' | 'extracted_text'>[];
   enabledSkillKeys?: string[];
   customSkills?: Pick<Skill, 'name' | 'instructions'>[];
-  agentMode?: boolean;
+  mode?: ChatMode;
   now?: Date;
 }
 
@@ -70,12 +70,26 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     sections.push(`Active skills:\n${skillInstructions.join('\n\n')}`);
   }
 
-  if (input.agentMode) {
+  if (input.mode === 'agent') {
     sections.push(
       [
         'Agent mode is ON: you may call tools to accomplish the task end to end.',
         'Plan briefly, act with tools, verify the result, then report what you did.',
         'Prefer producing a concrete artifact (file) over describing how to make one.',
+      ].join(' '),
+    );
+  }
+
+  if (input.mode === 'coding') {
+    sections.push(
+      [
+        'Coding agent mode is ON. You are an autonomous software engineering agent.',
+        'Work in a deliberate loop: (1) restate the goal and constraints, (2) lay out a short task plan with setTaskPlan, (3) implement step by step, (4) review your own output for correctness, edge cases and consistency, (5) report what you built and how to use it.',
+        'Produce real, complete, runnable code as file artifacts via writeCodeFile — never leave placeholders like "..." or "rest of code here". Update the plan status as you progress.',
+        'Prefer small, well-named files with clear structure. Include imports, types and error handling. Match the language, framework and conventions the user asks for; if unspecified, choose idiomatic defaults and state them.',
+        'For web UIs you may also use createHtmlArtifact to deliver a self-contained, previewable page.',
+        'You cannot execute code in this environment: verify by careful reasoning and self-review instead of running it, and say so when relevant.',
+        'Keep the user oriented: surface the plan, mark steps done, and end with a concise summary plus the files you created.',
       ].join(' '),
     );
   }

@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { SaveBar, useSettingsSave } from '@/components/settings/settings-form';
 import { Field, Input, Select } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
+import { MODES } from '@/lib/modes';
 import { BUILTIN_SKILLS } from '@/lib/skills';
-import type { ChatSettings } from '@/lib/types';
+import type { ChatMode, ChatSettings } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const LANGUAGES = [
@@ -23,7 +24,7 @@ export function GeneralForm({ settings }: { settings: ChatSettings }) {
   const [displayName, setDisplayName] = useState(settings.display_name);
   const [language, setLanguage] = useState(settings.response_language);
   const [sendOnEnter, setSendOnEnter] = useState(settings.send_on_enter);
-  const [agentMode, setAgentMode] = useState(settings.agent_mode);
+  const [mode, setMode] = useState<ChatMode>(settings.mode);
   const [skills, setSkills] = useState(settings.enabled_skills);
   const { save, pending, saved, error } = useSettingsSave();
 
@@ -64,13 +65,23 @@ export function GeneralForm({ settings }: { settings: ChatSettings }) {
         <Switch checked={sendOnEnter} onChange={setSendOnEnter} label="Send on Enter" />
       </label>
 
-      <label className="flex items-center justify-between gap-4 rounded-md border border-line bg-raised px-4 py-3 text-sm">
-        <span>
-          Agent mode by default
-          <span className="block text-xs text-muted">New chats start with tool use enabled.</span>
-        </span>
-        <Switch checked={agentMode} onChange={setAgentMode} label="Agent mode by default" />
-      </label>
+      <Field
+        label="Default mode"
+        htmlFor="default-mode"
+        hint="New chats start in this mode; per-chat overrides win."
+      >
+        <Select
+          id="default-mode"
+          value={mode}
+          onChange={(event) => setMode(event.target.value as ChatMode)}
+        >
+          {MODES.map((entry) => (
+            <option key={entry.value} value={entry.value}>
+              {entry.label} — {entry.description}
+            </option>
+          ))}
+        </Select>
+      </Field>
 
       <Field label="Skills enabled by default" hint="Applied to new chats; per-chat overrides win.">
         <div className="flex flex-wrap gap-1.5">
@@ -108,7 +119,7 @@ export function GeneralForm({ settings }: { settings: ChatSettings }) {
             display_name: displayName,
             response_language: language,
             send_on_enter: sendOnEnter,
-            agent_mode: agentMode,
+            mode,
             enabled_skills: skills,
           })
         }

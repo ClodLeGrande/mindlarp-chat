@@ -9,15 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { createConversation } from '@/lib/actions/conversations';
 import { deleteProject } from '@/lib/actions/projects';
-import type { CatalogModel, Project, ProviderKeyRef } from '@/lib/types';
+import type { Project } from '@/lib/types';
 
-export function NewProjectButton({
-  keyRefs,
-  modelsByKey,
-}: {
-  keyRefs: ProviderKeyRef[];
-  modelsByKey: Record<string, CatalogModel[]>;
-}) {
+export function NewProjectButton() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
@@ -29,8 +23,6 @@ export function NewProjectButton({
       <ProjectForm
         open={open}
         onClose={() => setOpen(false)}
-        keyRefs={keyRefs}
-        modelsByKey={modelsByKey}
         onSaved={(id) => {
           router.refresh();
           if (id) router.push(`/projects/${id}`);
@@ -40,15 +32,7 @@ export function NewProjectButton({
   );
 }
 
-export function ProjectActions({
-  project,
-  keyRefs,
-  modelsByKey,
-}: {
-  project: Project;
-  keyRefs: ProviderKeyRef[];
-  modelsByKey: Record<string, CatalogModel[]>;
-}) {
+export function ProjectActions({ project }: { project: Project }) {
   const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -83,8 +67,6 @@ export function ProjectActions({
         open={editOpen}
         onClose={() => setEditOpen(false)}
         project={project}
-        keyRefs={keyRefs}
-        modelsByKey={modelsByKey}
         onSaved={() => router.refresh()}
       />
 

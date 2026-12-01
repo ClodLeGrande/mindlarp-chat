@@ -23,6 +23,7 @@ const EXTENSIONS: Record<ArtifactKind, string> = {
   pdf: 'pdf',
   document: 'docx',
   html: 'html',
+  code: 'txt',
 };
 
 export async function saveArtifact(
@@ -33,10 +34,11 @@ export async function saveArtifact(
     bytes: Buffer | Uint8Array;
     mimeType: string;
     meta?: Record<string, unknown>;
+    extension?: string;
   },
 ): Promise<ArtifactToolOutput> {
   const admin = createAdminClient();
-  const extension = EXTENSIONS[artifact.kind];
+  const extension = artifact.extension || EXTENSIONS[artifact.kind];
   const storagePath = `${ctx.userId}/${ctx.conversationId}/${randomUUID()}.${extension}`;
   const bytes = Buffer.isBuffer(artifact.bytes) ? artifact.bytes : Buffer.from(artifact.bytes);
 
@@ -68,7 +70,10 @@ export async function saveArtifact(
     kind: artifact.kind,
     title: artifact.title,
     url: `/api/artifacts/${data.id}`,
-    previewUrl: artifact.kind === 'html' ? `/api/artifacts/${data.id}?preview=1` : undefined,
+    previewUrl:
+      artifact.kind === 'html' || artifact.kind === 'code'
+        ? `/api/artifacts/${data.id}?preview=1`
+        : undefined,
     sizeBytes: bytes.byteLength,
     meta: artifact.meta,
   };

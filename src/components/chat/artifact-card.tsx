@@ -1,6 +1,14 @@
 'use client';
 
-import { Download, ExternalLink, FileText, FileType, Globe, Presentation } from 'lucide-react';
+import {
+  Code2,
+  Download,
+  ExternalLink,
+  FileText,
+  FileType,
+  Globe,
+  Presentation,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -13,6 +21,7 @@ const KIND_META = {
   pdf: { icon: FileText, label: 'PDF document' },
   document: { icon: FileType, label: 'DOCX document' },
   html: { icon: Globe, label: 'HTML page' },
+  code: { icon: Code2, label: 'Code file' },
 } as const;
 
 export function ArtifactCard({ artifact }: { artifact: ArtifactToolOutput }) {

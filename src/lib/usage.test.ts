@@ -15,6 +15,7 @@ function event(partial: Partial<UsageEvent>): UsageEvent {
     total_tokens: 30,
     latency_ms: 1000,
     agent_mode: false,
+    mode: 'chat',
     skills: [],
     status: 'ok',
     created_at: '2026-11-25T10:00:00.000Z',

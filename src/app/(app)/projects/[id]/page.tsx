@@ -6,7 +6,7 @@ import { ProjectIcon } from '@/components/project-icon';
 import { ProjectActions } from '@/components/projects/project-actions';
 import { ProjectFiles } from '@/components/projects/project-files';
 import { Badge } from '@/components/ui/misc';
-import { loadProviderCatalog } from '@/lib/page-data';
+import { modeMeta } from '@/lib/modes';
 import { colorClasses } from '@/lib/project-options';
 import { builtinSkillNames } from '@/lib/skills';
 import { createClient } from '@/lib/supabase/server';
@@ -32,7 +32,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   if (!project) notFound();
 
   const typedProject = project as Project;
-  const [filesResult, conversationsResult, catalog] = await Promise.all([
+  const [filesResult, conversationsResult] = await Promise.all([
     supabase
       .schema('chat')
       .from('project_files')
@@ -47,7 +47,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       .eq('archived', false)
       .order('last_message_at', { ascending: false })
       .limit(50),
-    loadProviderCatalog(user.id),
   ]);
 
   const colors = colorClasses(typedProject.color);
@@ -76,7 +75,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 <p className="mt-1 max-w-lg text-sm text-muted">{typedProject.description}</p>
               )}
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {typedProject.agent_mode && <Badge tone="accent">Agent mode</Badge>}
+                {typedProject.mode !== 'chat' && (
+                  <Badge tone="accent">{modeMeta(typedProject.mode).label}</Badge>
+                )}
                 {builtinSkillNames(typedProject.enabled_skills).map((name) => (
                   <Badge key={name}>{name}</Badge>
                 ))}
@@ -84,11 +85,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </div>
             </div>
           </div>
-          <ProjectActions
-            project={typedProject}
-            keyRefs={catalog.keyRefs}
-            modelsByKey={catalog.modelsByKey}
-          />
+          <ProjectActions project={typedProject} />
         </header>
 
         <section className="mb-8">

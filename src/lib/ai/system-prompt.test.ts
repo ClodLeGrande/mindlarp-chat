@@ -55,6 +55,15 @@ describe('buildSystemPrompt', () => {
 
   it('adds agent mode guidance only when enabled', () => {
     expect(buildSystemPrompt(base)).not.toContain('Agent mode is ON');
-    expect(buildSystemPrompt({ ...base, agentMode: true })).toContain('Agent mode is ON');
+    expect(buildSystemPrompt({ ...base, mode: 'agent' })).toContain('Agent mode is ON');
+  });
+
+  it('adds coding agent guidance only in coding mode', () => {
+    expect(buildSystemPrompt(base)).not.toContain('Coding agent mode is ON');
+    expect(buildSystemPrompt({ ...base, mode: 'agent' })).not.toContain('Coding agent mode is ON');
+    const prompt = buildSystemPrompt({ ...base, mode: 'coding' });
+    expect(prompt).toContain('Coding agent mode is ON');
+    expect(prompt).toContain('writeCodeFile');
+    expect(prompt).toContain('setTaskPlan');
   });
 });
