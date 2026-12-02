@@ -1,14 +1,7 @@
-import type { Metadata } from 'next';
-import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
 
-import { SignUpForm } from '@/components/auth/auth-forms';
-
-export const metadata: Metadata = { title: 'Create account' };
+export const metadata = { title: 'Continue with MindLarp' };
 
 export default function SignUpPage() {
-  return (
-    <Suspense>
-      <SignUpForm />
-    </Suspense>
-  );
+  redirect(`${process.env.NEXT_PUBLIC_MAIN_SITE_URL || 'https://mindlarp.com'}/api/chat-sso`);
 }
