@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Production is mounted behind mindlarp.com/chat; previews stay at the root.
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || '',
   experimental: {
     serverActions: {
       bodySizeLimit: '25mb',
