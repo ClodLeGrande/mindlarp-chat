@@ -69,10 +69,10 @@ export async function saveArtifact(
     artifactId: data.id,
     kind: artifact.kind,
     title: artifact.title,
-    url: `/api/artifacts/${data.id}`,
+    url: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/api/artifacts/${data.id}`,
     previewUrl:
       artifact.kind === 'html' || artifact.kind === 'code'
-        ? `/api/artifacts/${data.id}?preview=1`
+        ? `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/api/artifacts/${data.id}?preview=1`
         : undefined,
     sizeBytes: bytes.byteLength,
     meta: artifact.meta,
