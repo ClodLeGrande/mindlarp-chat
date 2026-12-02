@@ -34,5 +34,5 @@ export async function GET(request: Request) {
   if (!session.ok) return fail();
 
   await admin.from('sso_handoffs').delete().lt('expires_at', new Date().toISOString());
-  return NextResponse.redirect(new URL(`${basePath}/`, url.origin));
+  return NextResponse.redirect(new URL(`${basePath}/`, url.origin), { headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
 }
