@@ -32,7 +32,7 @@ function readStoredSidebar(): boolean {
 }
 
 const NAV = [
-  { href: '/chat', label: 'Chats', icon: MessageSquare },
+  { href: '/', label: 'Chats', icon: MessageSquare },
   { href: '/projects', label: 'Projects', icon: FolderKanban },
   { href: '/skills', label: 'Skills', icon: Wand2 },
   { href: '/usage', label: 'Usage', icon: BarChart3 },
@@ -57,7 +57,7 @@ export function AppShell({
   const mounted = useMounted();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readStoredSidebar);
-  const isChatArea = pathname.startsWith('/chat');
+  const isChatArea = pathname === '/' || /^\/[0-9a-f-]{36}$/i.test(pathname);
 
   function setSidebar(next: boolean) {
     setSidebarCollapsed(next);
@@ -81,7 +81,7 @@ export function AppShell({
         </Link>
         <div className="flex flex-col gap-1">
           {NAV.map((item) => {
-            const active = pathname.startsWith(item.href);
+            const active = item.href === '/' ? (pathname === '/' || /^\/[0-9a-f-]{36}$/i.test(pathname)) : pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
@@ -153,7 +153,7 @@ export function AppShell({
                 mindlarp.com ↗
               </a>
             )}
-            <form action="/auth/sign-out" method="post">
+            <form action={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/sign-out`} method="post">
               <button
                 type="submit"
                 className="w-full cursor-pointer rounded-md px-2.5 py-1.5 text-left text-sm text-danger hover:bg-surface"
