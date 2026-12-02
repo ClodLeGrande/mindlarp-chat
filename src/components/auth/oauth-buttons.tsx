@@ -56,7 +56,7 @@ export function OAuthButtons() {
     const supabase = createClient();
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=/chat` },
+      options: { redirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/callback?next=/` },
     });
     if (authError) {
       setError(authError.message);
