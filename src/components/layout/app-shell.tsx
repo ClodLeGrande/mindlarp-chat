@@ -237,7 +237,7 @@ export function AppShell({
                     <item.icon size={15} /> {item.label}
                   </Link>
                 ))}
-                <form action="/auth/sign-out" method="post">
+                <form action={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/sign-out`} method="post">
                   <button
                     type="submit"
                     className="mt-1 w-full cursor-pointer rounded-md px-2 py-2 text-left text-sm text-danger hover:bg-raised"
