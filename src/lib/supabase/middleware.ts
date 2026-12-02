@@ -54,10 +54,10 @@ export async function updateSession(request: NextRequest) {
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 
-  // The main site's custom session is the identity authority. Chat-only
-  // OAuth sessions without a linked console identity are not accepted.
+  // Enable this gate only during the coordinated SSO cutover.
+  const ssoRequired = process.env.MINDLARP_SSO_REQUIRED === 'true';
   const hasLinkedSiteIdentity = Boolean(user?.app_metadata?.mindlarp_site_user_id);
-  if (isProtectedRoute && !hasLinkedSiteIdentity) {
+  if (ssoRequired && isProtectedRoute && !hasLinkedSiteIdentity) {
     const target = new URL('/api/chat-sso', MAIN_SITE_ORIGIN);
     target.searchParams.set('return_to', 'https://chat.mindlarp.com/');
     return redirectWithCookies(target);
