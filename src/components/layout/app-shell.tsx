@@ -52,7 +52,11 @@ export function AppShell({
   projects: Project[];
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
+  const rawPathname = usePathname();
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  const pathname = basePath && (rawPathname === basePath || rawPathname.startsWith(`${basePath}/`))
+    ? rawPathname.slice(basePath.length) || '/'
+    : rawPathname;
   const { resolved, setTheme } = useTheme();
   const mounted = useMounted();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -73,7 +77,7 @@ export function AppShell({
       {/* Icon rail */}
       <nav className="hidden w-14 shrink-0 flex-col items-center border-r border-line bg-surface py-3 md:flex">
         <Link
-          href="/chat"
+          href="/"
           className="font-display mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-ink text-lg text-paper"
           aria-label="MindLarp Chat home"
         >
@@ -227,7 +231,7 @@ export function AppShell({
                 onNavigate={() => setDrawerOpen(false)}
               />
               <div className="border-t border-line p-3">
-                {NAV.filter((item) => item.href !== '/chat').map((item) => (
+                {NAV.filter((item) => item.href !== '/').map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}
@@ -268,7 +272,7 @@ export function AppShell({
           >
             <Menu size={18} />
           </button>
-          <Link href="/chat" className="font-display text-lg">
+          <Link href="/" className="font-display text-lg">
             MindLarp Chat
           </Link>
         </header>
