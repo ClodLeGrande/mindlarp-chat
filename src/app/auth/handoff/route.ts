@@ -9,14 +9,13 @@ export async function GET(request: Request) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || 'https://mindlarp.com';
   const token = url.searchParams.get('token');
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
-  const fail = () => NextResponse.redirect(new URL(`${basePath}/sign-in?error=sso`, origin));
+  const fail = () => NextResponse.redirect(new URL('/console?chat_sso=failed', origin));
 
   if (!token || token.length > 256) return fail();
 
   const admin = createAdminClient();
   const tokenHash = sha256Hex(token);
 
-  // Atomic one-time consume: expired or replayed tokens cannot be used.
   const { data: handoff, error } = await admin
     .from('sso_handoffs')
     .update({ consumed_at: new Date().toISOString() })
