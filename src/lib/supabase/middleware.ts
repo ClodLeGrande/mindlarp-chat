@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 const PROTECTED_PREFIXES = ['/projects', '/skills', '/usage', '/settings'];
 const AUTH_PAGES = ['/sign-in', '/sign-up'];
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
+const MAIN_SITE_ORIGIN = process.env.NEXT_PUBLIC_MAIN_SITE_URL || 'https://mindlarp.com';
 
 function stripBasePath(pathname: string) {
   if (BASE_PATH && (pathname === BASE_PATH || pathname.startsWith(`${BASE_PATH}/`))) {
@@ -16,60 +17,50 @@ function appPath(pathname: string) {
   return `${BASE_PATH}${pathname === '/' ? '' : pathname}` || '/';
 }
 
-function cookieDomain(): string | undefined {
-  const domain = process.env.AUTH_COOKIE_DOMAIN?.trim();
-  return domain || undefined;
-}
-
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
-
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      cookieOptions: cookieDomain() ? { domain: cookieDomain() } : undefined,
+      // Deliberately host-only cookies: chat auth must not leak to sibling apps.
       cookies: {
         getAll() {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          for (const { name, value } of cookiesToSet) {
-            request.cookies.set(name, value);
-          }
+          for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
           response = NextResponse.next({ request });
           for (const { name, value, options } of cookiesToSet) {
-            response.cookies.set(name, value, options);
+            const { domain: _ignoredDomain, ...hostOnlyOptions } = options;
+            response.cookies.set(name, value, hostOnlyOptions);
           }
         },
       },
     },
   );
 
-  // Refresh the session before making any auth-based redirect decision.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const { data: { user } } = await supabase.auth.getUser();
   const pathname = stripBasePath(request.nextUrl.pathname);
 
-  // Preserve any refreshed/cleared Supabase cookies when middleware redirects.
   const redirectWithCookies = (url: URL) => {
     const redirectResponse = NextResponse.redirect(url);
-    for (const cookie of response.cookies.getAll()) {
-      redirectResponse.cookies.set(cookie);
-    }
+    for (const cookie of response.cookies.getAll()) redirectResponse.cookies.set(cookie);
     return redirectResponse;
   };
 
   const isConversationRoute = pathname === '/' || /^\/[0-9a-f-]{36}$/i.test(pathname);
-  const isProtectedRoute = isConversationRoute || PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  const isProtectedRoute = isConversationRoute || PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
 
-  if (!user && isProtectedRoute) {
-    const url = request.nextUrl.clone();
-    url.pathname = appPath('/sign-in');
-    url.searchParams.set('next', pathname);
-    return redirectWithCookies(url);
+  // The main site's custom session is the identity authority. Chat-only
+  // OAuth sessions without a linked console identity are not accepted.
+  const hasLinkedSiteIdentity = Boolean(user?.app_metadata?.mindlarp_site_user_id);
+  if (isProtectedRoute && !hasLinkedSiteIdentity) {
+    const target = new URL('/api/chat-sso', MAIN_SITE_ORIGIN);
+    target.searchParams.set('return_to', 'https://chat.mindlarp.com/');
+    return redirectWithCookies(target);
   }
 
   if (user && AUTH_PAGES.includes(pathname)) {
