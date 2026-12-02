@@ -11,6 +11,7 @@ export async function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      // Host-only cookies: never share chat sessions with sibling subdomains.
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -18,19 +19,14 @@ export async function createClient() {
         setAll(cookiesToSet) {
           try {
             for (const { name, value, options } of cookiesToSet) {
-              cookieStore.set(name, value, options);
+              const { domain: _ignoredDomain, ...hostOnlyOptions } = options;
+              cookieStore.set(name, value, hostOnlyOptions);
             }
           } catch {
             // Called from a Server Component; the middleware refreshes sessions.
           }
         },
       },
-      cookieOptions: cookieDomain() ? { domain: cookieDomain() } : undefined,
     },
   );
-}
-
-function cookieDomain(): string | undefined {
-  const domain = process.env.AUTH_COOKIE_DOMAIN;
-  return domain ? domain : undefined;
 }
