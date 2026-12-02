@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const next = safeNext(url.searchParams.get('next'));
 
   if (!code) {
-    const target = new URL(appPath('/sign-in'), origin);
+    const target = new URL(appPath('/sign-in'), url.origin);
     target.searchParams.set('error', 'auth');
     return NextResponse.redirect(target);
   }
@@ -26,10 +26,10 @@ export async function GET(request: NextRequest) {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error) {
-    const target = new URL('/sign-in', url.origin);
+    const target = new URL(appPath('/sign-in'), url.origin);
     target.searchParams.set('error', 'auth');
     return NextResponse.redirect(target);
   }
 
-  return NextResponse.redirect(new URL(appPath(next), origin));
+  return NextResponse.redirect(new URL(appPath(next), url.origin));
 }
