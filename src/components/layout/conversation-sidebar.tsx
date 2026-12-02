@@ -44,7 +44,11 @@ export function ConversationSidebar({
   onCollapse?: () => void;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const rawPathname = usePathname();
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  const pathname = basePath && (rawPathname === basePath || rawPathname.startsWith(`${basePath}/`))
+    ? rawPathname.slice(basePath.length) || '/'
+    : rawPathname;
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<Conversation | null>(null);
@@ -163,7 +167,7 @@ export function ConversationSidebar({
       const activeDeleted = selected.includes(activeId);
       exitSelectMode();
       startTransition(() => router.refresh());
-      if (activeDeleted) router.push('/chat');
+      if (activeDeleted) router.push('/');
     } else {
       setConfirmBulk(false);
       setError(result.error);
