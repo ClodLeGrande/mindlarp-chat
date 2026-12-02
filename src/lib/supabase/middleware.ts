@@ -32,8 +32,18 @@ export async function updateSession(request: NextRequest) {
           for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
           response = NextResponse.next({ request });
           for (const { name, value, options } of cookiesToSet) {
-            const { domain: _ignoredDomain, ...hostOnlyOptions } = options;
+            const { domain: _ignoredDomain, ...hostOnlyOptions } = options ?? {};
             response.cookies.set(name, value, hostOnlyOptions);
+            // Expire the legacy shared-domain copy left by AUTH_COOKIE_DOMAIN.
+            response.cookies.set(name, '', {
+              domain: '.mindlarp.com',
+              path: options?.path || '/',
+              maxAge: 0,
+              expires: new Date(0),
+              httpOnly: true,
+              secure: true,
+              sameSite: 'lax',
+            });
           }
         },
       },
