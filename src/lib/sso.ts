@@ -32,9 +32,41 @@ export async function openSessionByEmail(
   const user = link.data.user;
   if (!user) return { ok: false, error: 'Supabase did not return the linked user.' };
 
+  const supabase = await createClient();
   const existingSiteUserId = user.app_metadata?.mindlarp_site_user_id;
   if (existingSiteUserId && existingSiteUserId !== profile.siteUserId) {
+    await supabase.auth.signOut();
     return { ok: false, error: 'This chat account is already linked to another console account.' };
+  }
+
+  const { data: identityLink, error: lookupError } = await admin
+    .from('sso_identity_links')
+    .select('auth_user_id')
+    .eq('site_user_id', profile.siteUserId)
+    .maybeSingle();
+  if (lookupError) return { ok: false, error: lookupError.message };
+  if (identityLink && identityLink.auth_user_id !== user.id) {
+    await supabase.auth.signOut();
+    return { ok: false, error: 'This console account is already linked to another chat account.' };
+  }
+
+  if (!identityLink) {
+    const { error: insertError } = await admin.from('sso_identity_links').insert({
+      site_user_id: profile.siteUserId,
+      auth_user_id: user.id,
+      email: normalized,
+    });
+    if (insertError) {
+      const { data: racedLink } = await admin
+        .from('sso_identity_links')
+        .select('auth_user_id')
+        .eq('site_user_id', profile.siteUserId)
+        .maybeSingle();
+      if (!racedLink || racedLink.auth_user_id !== user.id) {
+        await supabase.auth.signOut();
+        return { ok: false, error: 'This identity is already linked to another account.' };
+      }
+    }
   }
 
   const { error: metadataError } = await admin.auth.admin.updateUserById(user.id, {
@@ -56,7 +88,6 @@ export async function openSessionByEmail(
   const hashedToken = link.data.properties?.hashed_token;
   if (!hashedToken) return { ok: false, error: 'Could not issue a session token.' };
 
-  const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ type: 'magiclink', token_hash: hashedToken });
   if (error) return { ok: false, error: error.message };
 
