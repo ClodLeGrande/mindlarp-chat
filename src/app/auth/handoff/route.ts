@@ -14,9 +14,10 @@ import { createAdminClient } from '@/lib/supabase/admin';
  */
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const origin = process.env.NEXT_PUBLIC_SITE_URL || url.origin;
   const token = url.searchParams.get('token');
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
-  const fail = () => NextResponse.redirect(new URL(`${basePath}/sign-in?error=sso`, url.origin));
+  const fail = () => NextResponse.redirect(new URL(`${basePath}/sign-in?error=sso`, origin));
 
   if (!token) return fail();
 
@@ -41,5 +42,5 @@ export async function GET(request: Request) {
   // Opportunistic cleanup of expired handoffs.
   await admin.from('sso_handoffs').delete().lt('expires_at', new Date().toISOString());
 
-  return NextResponse.redirect(new URL(`${basePath}/`, url.origin));
+  return NextResponse.redirect(new URL(`${basePath}/`, origin));
 }
