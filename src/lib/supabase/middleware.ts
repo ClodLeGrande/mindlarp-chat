@@ -1,8 +1,20 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PROTECTED_PREFIXES = ['/chat', '/projects', '/skills', '/usage', '/settings'];
+const PROTECTED_PREFIXES = ['/projects', '/skills', '/usage', '/settings'];
 const AUTH_PAGES = ['/sign-in', '/sign-up'];
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
+
+function stripBasePath(pathname: string) {
+  if (BASE_PATH && (pathname === BASE_PATH || pathname.startsWith(`${BASE_PATH}/`))) {
+    return pathname.slice(BASE_PATH.length) || '/';
+  }
+  return pathname;
+}
+
+function appPath(pathname: string) {
+  return `${BASE_PATH}${pathname === '/' ? '' : pathname}` || '/';
+}
 
 function cookieDomain(): string | undefined {
   const domain = process.env.AUTH_COOKIE_DOMAIN?.trim();
@@ -39,7 +51,7 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname } = request.nextUrl;
+  const pathname = stripBasePath(request.nextUrl.pathname);
 
   // Preserve any refreshed/cleared Supabase cookies when middleware redirects.
   const redirectWithCookies = (url: URL) => {
@@ -50,16 +62,19 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   };
 
-  if (!user && PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))) {
+  const isConversationRoute = pathname === '/' || /^\/[0-9a-f-]{36}$/i.test(pathname);
+  const isProtectedRoute = isConversationRoute || PROTECTED_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+
+  if (!user && isProtectedRoute) {
     const url = request.nextUrl.clone();
-    url.pathname = '/sign-in';
+    url.pathname = appPath('/sign-in');
     url.searchParams.set('next', pathname);
     return redirectWithCookies(url);
   }
 
   if (user && AUTH_PAGES.includes(pathname)) {
     const url = request.nextUrl.clone();
-    url.pathname = '/chat';
+    url.pathname = appPath('/');
     url.search = '';
     return redirectWithCookies(url);
   }
