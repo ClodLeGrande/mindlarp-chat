@@ -163,7 +163,7 @@ export function ChatView({
         )}
         {project && (
           <a
-            href={`/projects/${project.id}`}
+            href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/projects/${project.id}`}
             className={cn(
               'flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium',
               colorClasses(project.color).soft,
