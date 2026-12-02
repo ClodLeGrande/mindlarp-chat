@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
   const next = safeNext(url.searchParams.get('next'));
 
   if (!code) {
-    const target = new URL(appPath('/sign-in'), url.origin);
+    const target = new URL(appPath('/sign-in'), origin);
     target.searchParams.set('error', 'auth');
     return NextResponse.redirect(target);
   }
@@ -31,5 +31,5 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(target);
   }
 
-  return NextResponse.redirect(new URL(appPath(next), url.origin));
+  return NextResponse.redirect(new URL(appPath(next), origin));
 }
