@@ -121,7 +121,7 @@ export function ConversationSidebar({
     const result = await createConversation();
     setCreating(false);
     if (result.ok && result.data) {
-      router.push(`/chat/${result.data}`);
+      router.push(`/${result.data}`);
       onNavigate?.();
     } else if (!result.ok) {
       setError(result.error);
@@ -143,10 +143,10 @@ export function ConversationSidebar({
     if (!deleting) return;
     const result = await deleteConversation(deleting.id);
     if (result.ok) {
-      const wasActive = pathname === `/chat/${deleting.id}`;
+      const wasActive = pathname === `/${deleting.id}`;
       setDeleting(null);
       startTransition(() => router.refresh());
-      if (wasActive) router.push('/chat');
+      if (wasActive) router.push('/');
     } else {
       setError(result.error);
     }
@@ -159,7 +159,7 @@ export function ConversationSidebar({
     const result = await deleteConversations(selected);
     setBulkDeleting(false);
     if (result.ok) {
-      const activeId = pathname.startsWith('/chat/') ? pathname.slice('/chat/'.length) : '';
+      const activeId = /^\/[0-9a-f-]{36}$/i.test(pathname) ? pathname.slice(1) : '';
       const activeDeleted = selected.includes(activeId);
       exitSelectMode();
       startTransition(() => router.refresh());
@@ -247,7 +247,7 @@ export function ConversationSidebar({
             <h3 className="label px-2 py-1.5">{group.label}</h3>
             <ul>
               {group.items.map((conversation) => {
-                const active = pathname === `/chat/${conversation.id}`;
+                const active = pathname === `/${conversation.id}`;
                 const isSelected = selected.includes(conversation.id);
                 const project = conversation.project_id
                   ? projectById.get(conversation.project_id)
@@ -281,7 +281,7 @@ export function ConversationSidebar({
                     ) : (
                       <>
                         <Link
-                          href={`/chat/${conversation.id}`}
+                          href={`/${conversation.id}`}
                           onClick={onNavigate}
                           className={cn(
                             'flex items-center gap-2 rounded-md px-2 py-1.5 pr-8 text-[0.8125rem] transition-colors',
