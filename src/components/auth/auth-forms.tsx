@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/client';
 import { OAuthButtons } from '@/components/auth/oauth-buttons';
 
 function safeNext(value: string | null) {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/chat';
+  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/';
 }
 
 function AuthError() {
@@ -55,14 +55,14 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         email: normalizedEmail,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=/chat`,
+          emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/callback?next=/`,
         },
       });
 
       if (authError) {
         setError(authError.message);
       } else if (data.session) {
-        router.replace('/chat');
+        router.replace('/');
         router.refresh();
       } else {
         setMessage('Check your email and follow the confirmation link to activate your account.');
