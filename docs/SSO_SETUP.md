@@ -17,8 +17,8 @@ This is the single-identity SSO scaffold for the custom console account in
 
 ## Activation — one coordinated cutover
 
-1. Confirm the Supabase project configured in the chat Vercel project.
-2. Run [SSO_SETUP.sql](./SSO_SETUP.sql) in that project's SQL editor.
+1. The chat production project was verified as `cpavdkcfwtevchmclfag`.
+2. The additive SSO migration `20261202072228_mindlarp_single_identity_sso` has already been applied and verified in that project. Keep [SSO_SETUP.sql](./SSO_SETUP.sql) as the repeatable reference.
 3. Add these server-only variables to **mindlarp-site**:
    - `SUPABASE_URL` — URL of the same Supabase project as chat.
    - `SUPABASE_SERVICE_ROLE_KEY` — service-role/secret key for that project.
