@@ -3,17 +3,13 @@ import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
-/**
- * Open a Supabase session for an email asserted by a trusted server-side flow
- * (direct OAuth or the site's SSO handoff). Provisions the user on first sign
- * in; no password ever crosses the boundary.
- */
 export async function openSessionByEmail(
   email: string,
-  profile: { name?: string; avatarUrl?: string; provider?: string; providerUserId?: string },
+  profile: { name?: string; avatarUrl?: string; provider?: string; providerUserId?: string; siteUserId: string },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const admin = createAdminClient();
   const normalized = email.trim().toLowerCase();
+  if (!normalized || !profile.siteUserId) return { ok: false, error: 'Missing trusted site identity.' };
 
   let link = await admin.auth.admin.generateLink({ type: 'magiclink', email: normalized });
   if (link.error) {
@@ -33,17 +29,29 @@ export async function openSessionByEmail(
     if (link.error) return { ok: false, error: link.error.message };
   }
 
-  // Keep display metadata fresh for returning users.
   const user = link.data.user;
-  if (user && (profile.name || profile.avatarUrl || profile.providerUserId)) {
-    const metadata = { ...user.user_metadata };
-    if (profile.name && !metadata.full_name) metadata.full_name = profile.name;
-    if (profile.avatarUrl) metadata.avatar_url = profile.avatarUrl;
-    if (profile.provider && profile.providerUserId) {
-      metadata[`${profile.provider}_id`] = profile.providerUserId;
-    }
-    await admin.auth.admin.updateUserById(user.id, { user_metadata: metadata });
+  if (!user) return { ok: false, error: 'Supabase did not return the linked user.' };
+
+  const existingSiteUserId = user.app_metadata?.mindlarp_site_user_id;
+  if (existingSiteUserId && existingSiteUserId !== profile.siteUserId) {
+    return { ok: false, error: 'This chat account is already linked to another console account.' };
   }
+
+  const { error: metadataError } = await admin.auth.admin.updateUserById(user.id, {
+    app_metadata: {
+      ...user.app_metadata,
+      mindlarp_site_user_id: profile.siteUserId,
+    },
+    user_metadata: {
+      ...user.user_metadata,
+      ...(profile.name ? { full_name: profile.name } : {}),
+      ...(profile.avatarUrl ? { avatar_url: profile.avatarUrl } : {}),
+      ...(profile.provider && profile.providerUserId
+        ? { [`${profile.provider}_id`]: profile.providerUserId }
+        : {}),
+    },
+  });
+  if (metadataError) return { ok: false, error: metadataError.message };
 
   const hashedToken = link.data.properties?.hashed_token;
   if (!hashedToken) return { ok: false, error: 'Could not issue a session token.' };
