@@ -1,7 +1,5 @@
 -- MindLarp single-identity SSO bridge.
 -- Run once in the SQL editor of the Supabase project configured in mindlarp-chat.
--- This table contains only short-lived, hashed handoff tokens. The raw token
--- exists only in the browser redirect and is consumed once by the chat server.
 
 create table if not exists public.sso_handoffs (
   token_hash text primary key,
@@ -22,3 +20,16 @@ create index if not exists sso_handoffs_expires_idx
 alter table public.sso_handoffs enable row level security;
 revoke all on table public.sso_handoffs from anon, authenticated;
 grant all on table public.sso_handoffs to service_role;
+
+-- Permanent one-to-one mapping: one console identity <-> one chat identity.
+create table if not exists public.sso_identity_links (
+  site_user_id text primary key,
+  auth_user_id uuid not null unique references auth.users(id) on delete cascade,
+  email text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.sso_identity_links enable row level security;
+revoke all on table public.sso_identity_links from anon, authenticated;
+grant all on table public.sso_identity_links to service_role;
