@@ -50,7 +50,7 @@ export function ChatView({
   const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
     id: conversation.id,
     messages: initialMessages,
-    transport: new DefaultChatTransport({ api: '/api/chat' }),
+    transport: new DefaultChatTransport({ api: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/api/chat` }),
     onFinish: () => router.refresh(),
   });
 
