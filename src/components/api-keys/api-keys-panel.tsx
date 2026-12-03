@@ -14,6 +14,7 @@ type ApiKey = {
   created_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
+  active: boolean;
 };
 
 export function ApiKeysPanel({ keys }: { keys: ApiKey[] }) {
@@ -106,8 +107,7 @@ export function ApiKeysPanel({ keys }: { keys: ApiKey[] }) {
         {keys.length === 0 ? <p className="p-5 text-sm text-muted">No API keys yet.</p> : (
           <div className="divide-y divide-line">
             {keys.map((key) => {
-              const expired = Boolean(key.expires_at && Date.parse(key.expires_at) <= Date.now());
-              const active = !key.revoked_at && !expired;
+              const active = key.active;
               return (
                 <div key={key.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
