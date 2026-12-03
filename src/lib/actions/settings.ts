@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { failure, type ActionResult } from '@/lib/action-result';
 import { requireUser } from '@/lib/auth';
 import type { ChatSettings } from '@/lib/types';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { callMainSite } from '@/lib/main-site-bridge';
 
 type SettingsPatch = Partial<
   Pick<
@@ -33,14 +33,7 @@ export async function updateSettings(patch: SettingsPatch): Promise<ActionResult
       .upsert({ user_id: user.id, ...patch });
     if (error) throw new Error(error.message);
     if (typeof patch.display_name === 'string') {
-      const siteUserId = user.app_metadata?.mindlarp_site_user_id;
-      if (typeof siteUserId !== 'string' || !siteUserId) throw new Error('MindLarp account link is missing.');
-      const admin = createAdminClient();
-      const { data: profile, error: profileError } = await admin.schema('mindlarp').from('users')
-        .update({ display_name: patch.display_name.trim(), updated_at: new Date().toISOString() })
-        .eq('id', siteUserId).select('id').maybeSingle();
-      if (profileError) throw new Error(profileError.message);
-      if (!profile) throw new Error('The linked MindLarp account was not found.');
+      await callMainSite({ action: 'update_profile', displayName: patch.display_name.trim() });
     }
     revalidatePath('/settings');
     return { ok: true };
