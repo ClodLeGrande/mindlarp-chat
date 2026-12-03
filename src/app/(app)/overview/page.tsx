@@ -1,17 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { getQuotaStatus } from '@/lib/subscription';
 import { callMainSite } from '@/lib/main-site-bridge';
 import { formatNumber } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Workspace overview' };
-
-function countActiveKeys(keys: { revoked_at: string | null; expires_at: string | null }[]) {
-  const now = Date.now();
-  return keys.filter((key) => !key.revoked_at && (!key.expires_at || Date.parse(key.expires_at) > now)).length;
-}
 
 const shortcuts = [
   { href: '/api-keys', title: 'API keys', description: 'Create, inspect and revoke API credentials.' },
