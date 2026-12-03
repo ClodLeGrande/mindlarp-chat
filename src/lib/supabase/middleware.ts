@@ -59,7 +59,8 @@ export async function updateSession(request: NextRequest) {
   const hasLinkedSiteIdentity = Boolean(user?.app_metadata?.mindlarp_site_user_id);
   if (ssoRequired && isProtectedRoute && !hasLinkedSiteIdentity) {
     const target = new URL('/api/chat-sso', MAIN_SITE_ORIGIN);
-    target.searchParams.set('return_to', 'https://chat.mindlarp.com/');
+    const requestedPath = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+    target.searchParams.set('return_to', requestedPath.startsWith('/') && !requestedPath.startsWith('//') ? requestedPath : '/');
     return redirectWithCookies(target);
   }
 
