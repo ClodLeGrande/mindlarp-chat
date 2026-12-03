@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PROTECTED_PREFIXES = ['/projects', '/skills', '/usage', '/settings'];
+const PROTECTED_PREFIXES = ['/overview', '/projects', '/skills', '/api-keys', '/usage', '/billing', '/settings'];
 const AUTH_PAGES = ['/sign-in', '/sign-up'];
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 const MAIN_SITE_ORIGIN = process.env.NEXT_PUBLIC_MAIN_SITE_URL || 'https://mindlarp.com';
@@ -34,16 +34,6 @@ export async function updateSession(request: NextRequest) {
           for (const { name, value, options } of cookiesToSet) {
             const { domain: _ignoredDomain, ...hostOnlyOptions } = options ?? {};
             response.cookies.set(name, value, hostOnlyOptions);
-            // Expire the legacy shared-domain copy left by AUTH_COOKIE_DOMAIN.
-            response.cookies.set(name, '', {
-              domain: '.mindlarp.com',
-              path: options?.path || '/',
-              maxAge: 0,
-              expires: new Date(0),
-              httpOnly: true,
-              secure: true,
-              sameSite: 'lax',
-            });
           }
         },
       },
