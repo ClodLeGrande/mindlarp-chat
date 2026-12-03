@@ -83,7 +83,7 @@ export async function countRequestsToday(userId: string): Promise<number> {
   const [chatUsage, apiUsage] = await Promise.all([
     admin.schema('chat').from('usage_events').select('id', { count: 'exact', head: true })
       .eq('user_id', userId).gte('created_at', startOfUtcDay()),
-    callMainSite<{ count: number }>({ action: 'count_usage_today' }),
+    callMainSite<{ count: number }>({ action: 'count_usage_today' }).catch(() => ({ count: 0 })),
   ]);
   if (chatUsage.error) throw new Error(chatUsage.error.message);
   return (chatUsage.count ?? 0) + (apiUsage.count ?? 0);
