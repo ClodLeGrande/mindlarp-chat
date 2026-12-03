@@ -8,6 +8,11 @@ import { formatNumber } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Workspace overview' };
 
+function countActiveKeys(keys: { revoked_at: string | null; expires_at: string | null }[]) {
+  const now = Date.now();
+  return keys.filter((key) => !key.revoked_at && (!key.expires_at || Date.parse(key.expires_at) > now)).length;
+}
+
 const shortcuts = [
   { href: '/api-keys', title: 'API keys', description: 'Create, inspect and revoke API credentials.' },
   { href: '/usage', title: 'Usage & analytics', description: 'Review requests, tokens and model activity.' },
@@ -25,9 +30,7 @@ export default async function OverviewPage() {
     admin.schema('public').from('api_keys').select('id, revoked_at, expires_at').eq('user_id', siteUserId),
   ]);
   if (keysResult.error) throw new Error(keysResult.error.message);
-  const activeKeys = (keysResult.data ?? []).filter((key) =>
-    !key.revoked_at && (!key.expires_at || Date.parse(key.expires_at) > Date.now()),
-  ).length;
+  const activeKeys = countActiveKeys(keysResult.data ?? []);
 
   return (
     <div className="h-full overflow-y-auto">
