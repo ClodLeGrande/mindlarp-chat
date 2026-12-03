@@ -36,7 +36,7 @@ export async function updateSettings(patch: SettingsPatch): Promise<ActionResult
       const siteUserId = user.app_metadata?.mindlarp_site_user_id;
       if (typeof siteUserId !== 'string' || !siteUserId) throw new Error('MindLarp account link is missing.');
       const admin = createAdminClient();
-      const { data: profile, error: profileError } = await admin.schema('public').from('users')
+      const { data: profile, error: profileError } = await admin.schema('mindlarp').from('users')
         .update({ display_name: patch.display_name.trim(), updated_at: new Date().toISOString() })
         .eq('id', siteUserId).select('id').maybeSingle();
       if (profileError) throw new Error(profileError.message);
