@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { redirect } from 'next/navigation';
 
 import { ApiKeysPanel } from '@/components/api-keys/api-keys-panel';
 import { requireUser } from '@/lib/auth';
