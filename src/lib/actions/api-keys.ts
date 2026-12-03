@@ -31,7 +31,7 @@ export async function createSiteApiKey(
 
     const admin = createAdminClient();
     const { data: existing, error: listError } = await admin
-      .schema('public')
+      .schema('mindlarp')
       .from('api_keys')
       .select('id, revoked_at, expires_at')
       .eq('user_id', siteUserId);
@@ -45,7 +45,7 @@ export async function createSiteApiKey(
     const expiresAt = expiration === 'never'
       ? null
       : new Date(Date.now() + Number(expiration) * 86_400_000).toISOString();
-    const { error } = await admin.schema('public').from('api_keys').insert({
+    const { error } = await admin.schema('mindlarp').from('api_keys').insert({
       user_id: siteUserId,
       name: cleanName,
       hash: createHash('sha256').update(secret).digest('hex'),
@@ -68,7 +68,7 @@ export async function revokeSiteApiKey(id: string): Promise<KeyActionResult> {
     const siteUserId = canonicalUserId(user);
     const admin = createAdminClient();
     const { data, error: findError } = await admin
-      .schema('public')
+      .schema('mindlarp')
       .from('api_keys')
       .select('id')
       .eq('id', id)
@@ -78,7 +78,7 @@ export async function revokeSiteApiKey(id: string): Promise<KeyActionResult> {
     if (findError) throw new Error(findError.message);
     if (!data) throw new Error('API key not found or already revoked.');
     const { error } = await admin
-      .schema('public')
+      .schema('mindlarp')
       .from('api_keys')
       .update({ revoked_at: new Date().toISOString() })
       .eq('id', id)
