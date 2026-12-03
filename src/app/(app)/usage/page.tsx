@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { UsageChart } from '@/components/usage/usage-chart';
 import { Badge, EmptyState } from '@/components/ui/misc';
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { callMainSite } from '@/lib/main-site-bridge';
 import { getQuotaStatus } from '@/lib/subscription';
 import type { UsageEvent } from '@/lib/types';
 import { dailySeries, summarizeUsage, usageByModel } from '@/lib/usage';
@@ -19,24 +19,12 @@ export default async function UsagePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
 
-  const siteUserId = user.app_metadata?.mindlarp_site_user_id;
-  if (typeof siteUserId !== 'string' || !siteUserId) redirect('/');
-  const admin = createAdminClient();
-  const [chatUsage, apiUsage] = await Promise.all([
+  const [chatUsage, siteUsage] = await Promise.all([
     supabase.schema('chat').from('usage_events').select('*').eq('user_id', user.id)
       .order('created_at', { ascending: false }).limit(2000),
-    admin.schema('mindlarp').from('usage_events').select('*').eq('user_id', siteUserId)
-      .order('created_at', { ascending: false }).limit(2000),
+    callMainSite<{ usage: UsageEvent[] }>({ action: 'usage' }),
   ]);
-  if (apiUsage.error) throw new Error(apiUsage.error.message);
-  const apiRows = (apiUsage.data ?? []).map((event) => ({
-    id: String(event.id), user_id: siteUserId, conversation_id: null,
-    provider: 'MindLarp API', model: event.model || 'Unknown',
-    prompt_tokens: event.prompt_tokens ?? 0, completion_tokens: event.completion_tokens ?? 0,
-    total_tokens: event.total_tokens ?? 0, latency_ms: 0, agent_mode: false,
-    mode: 'chat' as const, skills: [], status: String(event.status), created_at: event.created_at,
-  }));
-  const rows = [...(chatUsage.data ?? []), ...apiRows] as UsageEvent[];
+  const rows = [...(chatUsage.data ?? []), ...(siteUsage.usage ?? [])] as UsageEvent[];
   rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
   const totals = summarizeUsage(rows);
   const series = dailySeries(rows);
