@@ -16,11 +16,7 @@ export default async function GeneralSettingsPage() {
   if (!user) redirect('/sign-in');
 
   const settings = await loadSettings(user.id);
-  const siteUserId = user.app_metadata?.mindlarp_site_user_id;
-  if (typeof siteUserId === 'string') {
-    const admin = createAdminClient();
-    const { data: profile } = await admin.schema('public').from('users').select('display_name').eq('id', siteUserId).maybeSingle();
-    if (profile?.display_name && !settings.display_name) settings.display_name = profile.display_name;
-  }
+  const { profile } = await callMainSite<{ profile: { displayName: string; email: string } }>({ action: 'profile' });
+  if (profile?.displayName && !settings.display_name) settings.display_name = profile.displayName;
   return <GeneralForm settings={settings} />;
 }
