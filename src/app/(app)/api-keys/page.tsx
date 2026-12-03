@@ -7,7 +7,12 @@ import { createAdminClient } from '@/lib/supabase/admin';
 
 export const metadata: Metadata = { title: 'API keys' };
 
-function withKeyStatus(keys: any[]) {
+type ApiKeyRecord = {
+  id: string; name: string; prefix: string; last_four: string; scopes: string[];
+  expires_at: string | null; created_at: string; last_used_at: string | null; revoked_at: string | null;
+};
+
+function withKeyStatus(keys: ApiKeyRecord[]) {
   const now = Date.now();
   return keys.map((key) => ({
     ...key,
