@@ -52,7 +52,7 @@ export function ApiKeysPanel({ keys }: { keys: ApiKey[] }) {
     startTransition(async () => {
       const result = await revokeSiteApiKey(id);
       if (!result.ok) setError(result.error);
-      else window.location.reload();
+      else router.refresh();
     });
   }
 
