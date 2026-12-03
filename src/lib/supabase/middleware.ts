@@ -19,6 +19,16 @@ function appPath(pathname: string) {
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const projectRef = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
+  const legacyCookieNames = [...new Set(request.cookies.getAll()
+    .map((cookie) => cookie.name)
+    .filter((name) => name.startsWith(`sb-${projectRef}-auth-token`)))];
+  const expireLegacyCookies = (target: NextResponse) => {
+    for (const name of legacyCookieNames) {
+      target.cookies.set(name, '', { path: '/', maxAge: 0, expires: new Date(0), httpOnly: true, secure: true, sameSite: 'lax' });
+      target.cookies.set(name, '', { domain: '.mindlarp.com', path: '/', maxAge: 0, expires: new Date(0), httpOnly: true, secure: true, sameSite: 'lax' });
+    }
+  };
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -47,6 +57,8 @@ export async function updateSession(request: NextRequest) {
   );
 
   const { data: { user } } = await supabase.auth.getUser();
+  // Expire any pre-cutover parent-domain Supabase cookies even when no refresh was needed.
+  expireLegacyCookies(response);
   const pathname = stripBasePath(request.nextUrl.pathname);
 
   const redirectWithCookies = (url: URL) => {
