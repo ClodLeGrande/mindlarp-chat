@@ -27,7 +27,7 @@ export default async function ApiKeysPage() {
 
   const admin = createAdminClient();
   const { data, error } = await admin
-    .schema('public')
+    .schema('mindlarp')
     .from('api_keys')
     .select('id, name, prefix, last_four, scopes, expires_at, created_at, last_used_at, revoked_at')
     .eq('user_id', siteUserId)
