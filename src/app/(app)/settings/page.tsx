@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { GeneralForm } from '@/components/settings/general-form';
 import { loadSettings } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { callMainSite } from '@/lib/main-site-bridge';
 
 export const metadata: Metadata = { title: 'Settings' };
 
