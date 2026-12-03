@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { createSiteApiKey, revokeSiteApiKey } from '@/lib/actions/api-keys';
 
 type ApiKey = {
@@ -16,6 +17,7 @@ type ApiKey = {
 };
 
 export function ApiKeysPanel({ keys }: { keys: ApiKey[] }) {
+  const router = useRouter();
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState<string[]>(['models:read', 'inference:write']);
   const [expiration, setExpiration] = useState('never');
@@ -41,7 +43,7 @@ export function ApiKeysPanel({ keys }: { keys: ApiKey[] }) {
       }
       setName('');
       setSecret(result.secret ?? '');
-      window.location.reload();
+      router.refresh();
     });
   }
 
