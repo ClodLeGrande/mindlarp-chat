@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PROTECTED_PREFIXES = ['/projects', '/skills', '/usage', '/settings'];
+const PROTECTED_PREFIXES = ['/overview', '/projects', '/skills', '/api-keys', '/usage', '/billing', '/settings'];
 const AUTH_PAGES = ['/sign-in', '/sign-up'];
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 const MAIN_SITE_ORIGIN = process.env.NEXT_PUBLIC_MAIN_SITE_URL || 'https://mindlarp.com';
@@ -19,6 +19,16 @@ function appPath(pathname: string) {
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const projectRef = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
+  const legacyCookieNames = [...new Set(request.cookies.getAll()
+    .map((cookie) => cookie.name)
+    .filter((name) => name.startsWith(`sb-${projectRef}-auth-token`)))];
+  const expireLegacyCookies = (target: NextResponse) => {
+    for (const name of legacyCookieNames) {
+      target.cookies.set(name, '', { path: '/', maxAge: 0, expires: new Date(0), httpOnly: true, secure: true, sameSite: 'lax' });
+      target.cookies.set(name, '', { domain: '.mindlarp.com', path: '/', maxAge: 0, expires: new Date(0), httpOnly: true, secure: true, sameSite: 'lax' });
+    }
+  };
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -28,29 +38,27 @@ export async function updateSession(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
           for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
           response = NextResponse.next({ request });
           for (const { name, value, options } of cookiesToSet) {
             const { domain: _ignoredDomain, ...hostOnlyOptions } = options ?? {};
             response.cookies.set(name, value, hostOnlyOptions);
-            // Expire the legacy shared-domain copy left by AUTH_COOKIE_DOMAIN.
+            // Remove an old parent-domain cookie with the same name; keep the new host-only one.
             response.cookies.set(name, '', {
-              domain: '.mindlarp.com',
-              path: options?.path || '/',
-              maxAge: 0,
-              expires: new Date(0),
-              httpOnly: true,
-              secure: true,
-              sameSite: 'lax',
+              domain: '.mindlarp.com', path: options?.path || '/', maxAge: 0,
+              expires: new Date(0), httpOnly: true, secure: true, sameSite: 'lax',
             });
           }
+          for (const [name, value] of Object.entries(headers ?? {})) response.headers.set(name, value);
         },
       },
     },
   );
 
   const { data: { user } } = await supabase.auth.getUser();
+  // Expire any pre-cutover parent-domain Supabase cookies even when no refresh was needed.
+  expireLegacyCookies(response);
   const pathname = stripBasePath(request.nextUrl.pathname);
 
   const redirectWithCookies = (url: URL) => {
@@ -69,7 +77,8 @@ export async function updateSession(request: NextRequest) {
   const hasLinkedSiteIdentity = Boolean(user?.app_metadata?.mindlarp_site_user_id);
   if (ssoRequired && isProtectedRoute && !hasLinkedSiteIdentity) {
     const target = new URL('/api/chat-sso', MAIN_SITE_ORIGIN);
-    target.searchParams.set('return_to', 'https://chat.mindlarp.com/');
+    const requestedPath = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+    target.searchParams.set('return_to', requestedPath.startsWith('/') && !requestedPath.startsWith('//') ? requestedPath : '/');
     return redirectWithCookies(target);
   }
 

@@ -1,13 +1,7 @@
 import 'server-only';
 
+import { callMainSite } from '@/lib/main-site-bridge';
 import { createAdminClient } from '@/lib/supabase/admin';
-
-/**
- * Subscriptions are owned by the main site (mindlarp.com) and stored on
- * `public.users.billing` in the shared Supabase project. The chat matches the
- * signed-in user to the site account by verified email and mirrors the plan's
- * daily request limit. No subscription data is written from the chat.
- */
 
 interface PlanDef {
   name: string;
@@ -51,7 +45,7 @@ function isSubscriptionActive(billing: Billing, now = Date.now()): boolean {
   return Boolean(billing.currentPeriodEnd && Date.parse(billing.currentPeriodEnd) > now);
 }
 
-/** Read the site billing record for an email; falls back to the free plan. */
+/** Subscription is read from the canonical account through the main-site bridge. */
 export async function loadSubscription(email: string | undefined): Promise<Subscription> {
   const free: Subscription = {
     active: false,
@@ -62,49 +56,37 @@ export async function loadSubscription(email: string | undefined): Promise<Subsc
   };
   if (!email) return free;
 
-  const admin = createAdminClient();
-  // The site table may be absent (e.g. the local chat-only stack); treat any
-  // failure as "no paid plan" rather than blocking the chat.
-  // Escape LIKE wildcards so an email containing % or _ cannot match another
-  // user's billing record (case-insensitive exact match).
-  const escapedEmail = email.replace(/[\\%_]/g, (char) => `\\${char}`);
-  const { data, error } = await admin
-    .schema('public')
-    .from('users')
-    .select('billing')
-    .ilike('email', escapedEmail)
-    .maybeSingle();
-  if (error || !data) return free;
-
-  const billing = (data.billing ?? {}) as Billing;
-  if (!isSubscriptionActive(billing)) return free;
-
-  const planId = billing.planId || billing.priceId || null;
-  const plan = planId ? PLANS[planId] : undefined;
-  return {
-    active: true,
-    planId,
-    planName: plan?.name ?? 'Subscription',
-    dailyLimit: plan ? planDailyLimit(plan) : freeDailyLimit(),
-    currentPeriodEnd: billing.currentPeriodEnd ?? null,
-  };
+  try {
+    const { billing } = await callMainSite<{ billing: Billing }>({ action: 'subscription' });
+    if (!isSubscriptionActive(billing ?? {})) return free;
+    const planId = billing.planId || billing.priceId || null;
+    const plan = planId ? PLANS[planId] : undefined;
+    return {
+      active: true,
+      planId,
+      planName: plan?.name ?? 'Subscription',
+      dailyLimit: plan ? planDailyLimit(plan) : freeDailyLimit(),
+      currentPeriodEnd: billing.currentPeriodEnd ?? null,
+    };
+  } catch {
+    return free;
+  }
 }
 
 function startOfUtcDay(now = new Date()): string {
   return `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
 }
 
-/** Number of chat requests the user has already made today (UTC). */
+/** Combined API and chat requests used today (UTC). */
 export async function countRequestsToday(userId: string): Promise<number> {
   const admin = createAdminClient();
-  const { count, error } = await admin
-    .schema('chat')
-    .from('usage_events')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .gte('created_at', startOfUtcDay());
-  if (error) return 0;
-  return count ?? 0;
+  const [chatUsage, apiUsage] = await Promise.all([
+    admin.schema('chat').from('usage_events').select('id', { count: 'exact', head: true })
+      .eq('user_id', userId).gte('created_at', startOfUtcDay()),
+    callMainSite<{ count: number }>({ action: 'count_usage_today' }).catch(() => ({ count: 0 })),
+  ]);
+  if (chatUsage.error) throw new Error(chatUsage.error.message);
+  return (chatUsage.count ?? 0) + (apiUsage.count ?? 0);
 }
 
 export interface QuotaStatus {

@@ -9,6 +9,11 @@ export async function GET(request: Request) {
   const origin = process.env.NEXT_PUBLIC_SITE_URL || 'https://mindlarp.com';
   const token = url.searchParams.get('token');
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  const requestedReturn = url.searchParams.get('return_to') || '/';
+  const returnTarget = new URL(requestedReturn, url.origin);
+  const safeReturn = returnTarget.origin === url.origin && requestedReturn.startsWith('/') && !requestedReturn.startsWith('//') && !returnTarget.pathname.startsWith('/auth/handoff')
+    ? returnTarget
+    : new URL(`${basePath}/`, url.origin);
   const fail = () => NextResponse.redirect(new URL('/console?chat_sso=failed', origin));
 
   if (!token || token.length > 256) return fail();
@@ -34,5 +39,5 @@ export async function GET(request: Request) {
   if (!session.ok) return fail();
 
   await admin.from('sso_handoffs').delete().lt('expires_at', new Date().toISOString());
-  return NextResponse.redirect(new URL(`${basePath}/`, url.origin), { headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+  return NextResponse.redirect(safeReturn, { headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
 }

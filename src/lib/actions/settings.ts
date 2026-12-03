@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { failure, type ActionResult } from '@/lib/action-result';
 import { requireUser } from '@/lib/auth';
 import type { ChatSettings } from '@/lib/types';
+import { callMainSite } from '@/lib/main-site-bridge';
 
 type SettingsPatch = Partial<
   Pick<
@@ -31,6 +32,9 @@ export async function updateSettings(patch: SettingsPatch): Promise<ActionResult
       .from('settings')
       .upsert({ user_id: user.id, ...patch });
     if (error) throw new Error(error.message);
+    if (typeof patch.display_name === 'string') {
+      await callMainSite({ action: 'update_profile', displayName: patch.display_name.trim() });
+    }
     revalidatePath('/settings');
     return { ok: true };
   } catch (error) {

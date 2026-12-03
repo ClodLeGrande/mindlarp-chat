@@ -3,6 +3,9 @@
 import {
   BarChart3,
   FolderKanban,
+  KeyRound,
+  CreditCard,
+  LayoutDashboard,
   Menu,
   MessageSquare,
   Moon,
@@ -33,9 +36,12 @@ function readStoredSidebar(): boolean {
 
 const NAV = [
   { href: '/', label: 'Chats', icon: MessageSquare },
+  { href: '/overview', label: 'Overview', icon: LayoutDashboard },
   { href: '/projects', label: 'Projects', icon: FolderKanban },
   { href: '/skills', label: 'Skills', icon: Wand2 },
+  { href: '/api-keys', label: 'API keys', icon: KeyRound },
   { href: '/usage', label: 'Usage', icon: BarChart3 },
+  { href: '/billing', label: 'Billing', icon: CreditCard },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
@@ -141,14 +147,6 @@ export function AppShell({
             >
               Settings
             </Link>
-            {process.env.NEXT_PUBLIC_CONSOLE_URL && (
-              <a
-                href={process.env.NEXT_PUBLIC_CONSOLE_URL}
-                className="block rounded-md px-2.5 py-1.5 text-sm hover:bg-surface"
-              >
-                MindLarp Console ↗
-              </a>
-            )}
             {process.env.NEXT_PUBLIC_MAIN_SITE_URL && (
               <a
                 href={process.env.NEXT_PUBLIC_MAIN_SITE_URL}

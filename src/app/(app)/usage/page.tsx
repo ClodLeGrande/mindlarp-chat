@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { UsageChart } from '@/components/usage/usage-chart';
 import { Badge, EmptyState } from '@/components/ui/misc';
 import { createClient } from '@/lib/supabase/server';
+import { callMainSite } from '@/lib/main-site-bridge';
 import { getQuotaStatus } from '@/lib/subscription';
 import type { UsageEvent } from '@/lib/types';
 import { dailySeries, summarizeUsage, usageByModel } from '@/lib/usage';
@@ -18,18 +19,16 @@ export default async function UsagePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
 
-  const { data: events } = await supabase
-    .schema('chat')
-    .from('usage_events')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(2000);
-
-  const rows = (events ?? []) as UsageEvent[];
+  const [chatUsage, siteUsage] = await Promise.all([
+    supabase.schema('chat').from('usage_events').select('*').eq('user_id', user.id)
+      .order('created_at', { ascending: false }).limit(2000),
+    callMainSite<{ usage: UsageEvent[] }>({ action: 'usage' }),
+  ]);
+  const rows = [...(chatUsage.data ?? []), ...(siteUsage.usage ?? [])] as UsageEvent[];
+  rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
   const totals = summarizeUsage(rows);
   const series = dailySeries(rows);
   const models = usageByModel(rows);
-  const consoleUrl = process.env.NEXT_PUBLIC_CONSOLE_URL;
   const quota = await getQuotaStatus(user.id, user.email);
 
   const cards = [
@@ -49,16 +48,7 @@ export default async function UsagePage() {
           <p className="label mb-2">Statistics</p>
           <h1 className="font-display text-4xl">Usage</h1>
           <p className="mt-2 max-w-lg text-sm text-muted">
-            Every request is logged to the shared MindLarp Supabase project, so the console and the
-            main site see the same numbers.
-            {consoleUrl && (
-              <>
-                {' '}
-                <a href={consoleUrl} className="text-accent hover:underline">
-                  Open console ↗
-                </a>
-              </>
-            )}
+            Combined activity from chat conversations and API requests, linked to your single MindLarp account.
           </p>
         </header>
 
@@ -72,15 +62,7 @@ export default async function UsagePage() {
           </div>
           <p className="text-[0.8125rem] text-muted">
             Today: <span className="font-medium text-ink">{quota.used}</span> / {quota.limit}{' '}
-            requests · {quota.remaining} remaining. Plans sync from your MindLarp console billing.
-            {consoleUrl && (
-              <>
-                {' '}
-                <a href={`${consoleUrl}/billing`} className="text-accent hover:underline">
-                  Manage plan ↗
-                </a>
-              </>
-            )}
+            requests · {quota.remaining} remaining. Your subscription is shared across MindLarp services.
           </p>
           <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
             <div

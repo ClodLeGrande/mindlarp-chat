@@ -131,7 +131,7 @@ export interface Artifact {
 }
 
 export interface UsageEvent {
-  id: number;
+  id: number | string;
   user_id: string;
   conversation_id: string | null;
   provider: string;
