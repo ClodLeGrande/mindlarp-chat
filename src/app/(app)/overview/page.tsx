@@ -27,7 +27,7 @@ export default async function OverviewPage() {
   const admin = createAdminClient();
   const [quota, keysResult] = await Promise.all([
     getQuotaStatus(user.id, user.email),
-    admin.schema('public').from('api_keys').select('id, revoked_at, expires_at').eq('user_id', siteUserId),
+    admin.schema('mindlarp').from('api_keys').select('id, revoked_at, expires_at').eq('user_id', siteUserId),
   ]);
   if (keysResult.error) throw new Error(keysResult.error.message);
   const activeKeys = countActiveKeys(keysResult.data ?? []);
