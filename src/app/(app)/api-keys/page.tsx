@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { ApiKeysPanel } from '@/components/api-keys/api-keys-panel';
 import { requireUser } from '@/lib/auth';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { callMainSite } from '@/lib/main-site-bridge';
 
 export const metadata: Metadata = { title: 'API keys' };
 
@@ -21,19 +21,8 @@ function withKeyStatus(keys: ApiKeyRecord[]) {
 }
 
 export default async function ApiKeysPage() {
-  const { user } = await requireUser();
-  const siteUserId = user.app_metadata?.mindlarp_site_user_id;
-  if (typeof siteUserId !== 'string' || !siteUserId) redirect('/');
-
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .schema('mindlarp')
-    .from('api_keys')
-    .select('id, name, prefix, last_four, scopes, expires_at, created_at, last_used_at, revoked_at')
-    .eq('user_id', siteUserId)
-    .order('created_at', { ascending: false });
-
-  if (error) throw new Error(`Could not load API keys: ${error.message}`);
+  await requireUser();
+  const { keys } = await callMainSite<{ keys: ApiKeyRecord[] }>({ action: 'list_api_keys' });
 
   return (
     <div className="h-full overflow-y-auto">
@@ -43,7 +32,7 @@ export default async function ApiKeysPage() {
         <p className="mb-8 max-w-xl text-sm text-muted">
           Create and revoke keys for the MindLarp API. These are the same keys used by your former console.
         </p>
-        <ApiKeysPanel keys={withKeyStatus(data ?? [])} />
+        <ApiKeysPanel keys={withKeyStatus(keys ?? [])} />
       </div>
     </div>
   );
