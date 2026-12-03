@@ -69,7 +69,7 @@ export async function loadSubscription(email: string | undefined): Promise<Subsc
   // user's billing record (case-insensitive exact match).
   const escapedEmail = email.replace(/[\\%_]/g, (char) => `\\${char}`);
   const { data, error } = await admin
-    .schema('public')
+    .schema('mindlarp')
     .from('users')
     .select('billing')
     .ilike('email', escapedEmail)
