@@ -25,7 +25,7 @@ export default async function UsagePage() {
   const [chatUsage, apiUsage] = await Promise.all([
     supabase.schema('chat').from('usage_events').select('*').eq('user_id', user.id)
       .order('created_at', { ascending: false }).limit(2000),
-    admin.schema('public').from('usage_events').select('*').eq('user_id', siteUserId)
+    admin.schema('mindlarp').from('usage_events').select('*').eq('user_id', siteUserId)
       .order('created_at', { ascending: false }).limit(2000),
   ]);
   if (apiUsage.error) throw new Error(apiUsage.error.message);
