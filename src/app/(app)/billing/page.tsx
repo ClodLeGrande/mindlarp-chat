@@ -22,7 +22,7 @@ export default async function BillingPage() {
   if (typeof siteUserId !== 'string' || !siteUserId) redirect('/');
   const admin = createAdminClient();
   const [{ data: account, error }, subscription] = await Promise.all([
-    admin.schema('public').from('users').select('billing').eq('id', siteUserId).maybeSingle(),
+    admin.schema('mindlarp').from('users').select('billing').eq('id', siteUserId).maybeSingle(),
     loadSubscription(user.email),
   ]);
   if (error) throw new Error(error.message);
