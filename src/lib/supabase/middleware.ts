@@ -28,13 +28,19 @@ export async function updateSession(request: NextRequest) {
         getAll() {
           return request.cookies.getAll();
         },
-        setAll(cookiesToSet) {
+        setAll(cookiesToSet, headers) {
           for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
           response = NextResponse.next({ request });
           for (const { name, value, options } of cookiesToSet) {
             const { domain: _ignoredDomain, ...hostOnlyOptions } = options ?? {};
             response.cookies.set(name, value, hostOnlyOptions);
+            // Remove an old parent-domain cookie with the same name; keep the new host-only one.
+            response.cookies.set(name, '', {
+              domain: '.mindlarp.com', path: options?.path || '/', maxAge: 0,
+              expires: new Date(0), httpOnly: true, secure: true, sameSite: 'lax',
+            });
           }
+          for (const [name, value] of Object.entries(headers ?? {})) response.headers.set(name, value);
         },
       },
     },
