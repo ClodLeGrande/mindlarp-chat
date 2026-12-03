@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 
 import { requireUser } from '@/lib/auth';
 import { loadSubscription } from '@/lib/subscription';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { callMainSite } from '@/lib/main-site-bridge';
 
 export const metadata: Metadata = { title: 'Billing' };
 
@@ -18,15 +18,10 @@ type BillingRecord = {
 
 export default async function BillingPage() {
   const { user } = await requireUser();
-  const siteUserId = user.app_metadata?.mindlarp_site_user_id;
-  if (typeof siteUserId !== 'string' || !siteUserId) redirect('/');
-  const admin = createAdminClient();
-  const [{ data: account, error }, subscription] = await Promise.all([
-    admin.schema('mindlarp').from('users').select('billing').eq('id', siteUserId).maybeSingle(),
+  const [{ billing }, subscription] = await Promise.all([
+    callMainSite<{ billing: BillingRecord }>({ action: 'billing' }),
     loadSubscription(user.email),
   ]);
-  if (error) throw new Error(error.message);
-  const billing = (account?.billing ?? {}) as BillingRecord;
   const mainSite = process.env.NEXT_PUBLIC_MAIN_SITE_URL || 'https://mindlarp.com';
   const endDate = billing.currentPeriodEnd ? new Date(billing.currentPeriodEnd) : null;
 
