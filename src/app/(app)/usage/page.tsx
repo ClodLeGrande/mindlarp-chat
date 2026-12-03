@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { UsageChart } from '@/components/usage/usage-chart';
 import { Badge, EmptyState } from '@/components/ui/misc';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getQuotaStatus } from '@/lib/subscription';
 import type { UsageEvent } from '@/lib/types';
 import { dailySeries, summarizeUsage, usageByModel } from '@/lib/usage';
@@ -18,18 +19,28 @@ export default async function UsagePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
 
-  const { data: events } = await supabase
-    .schema('chat')
-    .from('usage_events')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(2000);
-
-  const rows = (events ?? []) as UsageEvent[];
+  const siteUserId = user.app_metadata?.mindlarp_site_user_id;
+  if (typeof siteUserId !== 'string' || !siteUserId) redirect('/');
+  const admin = createAdminClient();
+  const [chatUsage, apiUsage] = await Promise.all([
+    supabase.schema('chat').from('usage_events').select('*').eq('user_id', user.id)
+      .order('created_at', { ascending: false }).limit(2000),
+    admin.schema('public').from('usage_events').select('*').eq('user_id', siteUserId)
+      .order('created_at', { ascending: false }).limit(2000),
+  ]);
+  if (apiUsage.error) throw new Error(apiUsage.error.message);
+  const apiRows = (apiUsage.data ?? []).map((event) => ({
+    id: String(event.id), user_id: siteUserId, conversation_id: null,
+    provider: 'MindLarp API', model: event.model || 'Unknown',
+    prompt_tokens: event.prompt_tokens ?? 0, completion_tokens: event.completion_tokens ?? 0,
+    total_tokens: event.total_tokens ?? 0, latency_ms: 0, agent_mode: false,
+    mode: 'chat' as const, skills: [], status: String(event.status), created_at: event.created_at,
+  }));
+  const rows = [...(chatUsage.data ?? []), ...apiRows] as UsageEvent[];
+  rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
   const totals = summarizeUsage(rows);
   const series = dailySeries(rows);
   const models = usageByModel(rows);
-  const consoleUrl = process.env.NEXT_PUBLIC_CONSOLE_URL;
   const quota = await getQuotaStatus(user.id, user.email);
 
   const cards = [
@@ -49,16 +60,7 @@ export default async function UsagePage() {
           <p className="label mb-2">Statistics</p>
           <h1 className="font-display text-4xl">Usage</h1>
           <p className="mt-2 max-w-lg text-sm text-muted">
-            Every request is logged to the shared MindLarp Supabase project, so the console and the
-            main site see the same numbers.
-            {consoleUrl && (
-              <>
-                {' '}
-                <a href={consoleUrl} className="text-accent hover:underline">
-                  Open console ↗
-                </a>
-              </>
-            )}
+            Combined activity from chat conversations and API requests, linked to your single MindLarp account.
           </p>
         </header>
 
@@ -72,15 +74,7 @@ export default async function UsagePage() {
           </div>
           <p className="text-[0.8125rem] text-muted">
             Today: <span className="font-medium text-ink">{quota.used}</span> / {quota.limit}{' '}
-            requests · {quota.remaining} remaining. Plans sync from your MindLarp console billing.
-            {consoleUrl && (
-              <>
-                {' '}
-                <a href={`${consoleUrl}/billing`} className="text-accent hover:underline">
-                  Manage plan ↗
-                </a>
-              </>
-            )}
+            requests · {quota.remaining} remaining. Your subscription is shared across MindLarp services.
           </p>
           <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
             <div
