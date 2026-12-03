@@ -7,6 +7,14 @@ import { createAdminClient } from '@/lib/supabase/admin';
 
 export const metadata: Metadata = { title: 'API keys' };
 
+function withKeyStatus(keys: any[]) {
+  const now = Date.now();
+  return keys.map((key) => ({
+    ...key,
+    active: !key.revoked_at && (!key.expires_at || Date.parse(key.expires_at) > now),
+  }));
+}
+
 export default async function ApiKeysPage() {
   const { user } = await requireUser();
   const siteUserId = user.app_metadata?.mindlarp_site_user_id;
@@ -30,7 +38,7 @@ export default async function ApiKeysPage() {
         <p className="mb-8 max-w-xl text-sm text-muted">
           Create and revoke keys for the MindLarp API. These are the same keys used by your former console.
         </p>
-        <ApiKeysPanel keys={data ?? []} />
+        <ApiKeysPanel keys={withKeyStatus(data ?? [])} />
       </div>
     </div>
   );
