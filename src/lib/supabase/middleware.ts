@@ -19,14 +19,20 @@ function appPath(pathname: string) {
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  let refreshHeaders: Record<string, string> = {};
   const projectRef = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
   const legacyCookieNames = [...new Set(request.cookies.getAll()
     .map((cookie) => cookie.name)
     .filter((name) => name.startsWith(`sb-${projectRef}-auth-token`)))];
   const expireLegacyCookies = (target: NextResponse) => {
     for (const name of legacyCookieNames) {
-      target.cookies.set(name, '', { path: '/', maxAge: 0, expires: new Date(0), httpOnly: true, secure: true, sameSite: 'lax' });
-      target.cookies.set(name, '', { domain: '.mindlarp.com', path: '/', maxAge: 0, expires: new Date(0), httpOnly: true, secure: true, sameSite: 'lax' });
+      // Append a second Set-Cookie header for the parent domain. Do not use
+      // response.cookies.set here: it can replace the host-only cookie with
+      // the same name and silently discard the fresh chat session.
+      target.headers.append(
+        'Set-Cookie',
+        `${name}=; Domain=.mindlarp.com; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax`,
+      );
     }
   };
   const supabase = createServerClient(
@@ -39,16 +45,12 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet, headers) {
+          refreshHeaders = { ...(headers ?? {}) };
           for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
           response = NextResponse.next({ request });
           for (const { name, value, options } of cookiesToSet) {
             const { domain: _ignoredDomain, ...hostOnlyOptions } = options ?? {};
             response.cookies.set(name, value, hostOnlyOptions);
-            // Remove an old parent-domain cookie with the same name; keep the new host-only one.
-            response.cookies.set(name, '', {
-              domain: '.mindlarp.com', path: options?.path || '/', maxAge: 0,
-              expires: new Date(0), httpOnly: true, secure: true, sameSite: 'lax',
-            });
           }
           for (const [name, value] of Object.entries(headers ?? {})) response.headers.set(name, value);
         },
@@ -64,6 +66,8 @@ export async function updateSession(request: NextRequest) {
   const redirectWithCookies = (url: URL) => {
     const redirectResponse = NextResponse.redirect(url);
     for (const cookie of response.cookies.getAll()) redirectResponse.cookies.set(cookie);
+    for (const [name, value] of Object.entries(refreshHeaders)) redirectResponse.headers.set(name, value);
+    expireLegacyCookies(redirectResponse);
     return redirectResponse;
   };
 
