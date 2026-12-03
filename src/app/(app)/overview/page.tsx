@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { getQuotaStatus } from '@/lib/subscription';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { callMainSite } from '@/lib/main-site-bridge';
 import { formatNumber } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Workspace overview' };
@@ -22,15 +22,11 @@ const shortcuts = [
 
 export default async function OverviewPage() {
   const { user } = await requireUser();
-  const siteUserId = user.app_metadata?.mindlarp_site_user_id;
-  if (typeof siteUserId !== 'string' || !siteUserId) redirect('/');
-  const admin = createAdminClient();
-  const [quota, keysResult] = await Promise.all([
+  const [quota, overview] = await Promise.all([
     getQuotaStatus(user.id, user.email),
-    admin.schema('mindlarp').from('api_keys').select('id, revoked_at, expires_at').eq('user_id', siteUserId),
+    callMainSite<{ activeKeys: number; stats: Record<string, number> }>({ action: 'overview' }),
   ]);
-  if (keysResult.error) throw new Error(keysResult.error.message);
-  const activeKeys = countActiveKeys(keysResult.data ?? []);
+  const activeKeys = overview.activeKeys;
 
   return (
     <div className="h-full overflow-y-auto">
