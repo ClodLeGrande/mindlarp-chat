@@ -48,7 +48,7 @@ export default async function BillingPage() {
           {endDate && <p className="mt-5 border-t border-line pt-4 text-sm text-muted">Current period ends {endDate.toLocaleDateString()}.</p>}
           {billing.cancelAtPeriodEnd && <p className="mt-2 text-sm text-muted">Cancellation is scheduled at the end of the current period.</p>}
           <div className="mt-6 flex flex-wrap gap-3">
-            <a href={`${mainSite.replace(/\/$/, '')}/console/billing`} className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-paper">Manage payment method and plans ↗</a>
+            <a href={`${mainSite.replace(/\/$/, '')}/billing/manage`} className="rounded-md bg-ink px-4 py-2 text-sm font-medium text-paper">Manage payment method and plans ↗</a>
             <Link href="/usage" className="rounded-md border border-line px-4 py-2 text-sm hover:bg-surface">View usage</Link>
           </div>
         </section>
