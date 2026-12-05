@@ -147,6 +147,22 @@ export function AppShell({
             >
               Settings
             </Link>
+            <a
+              href="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block rounded-md px-2.5 py-1.5 text-sm hover:bg-surface"
+            >
+              Публичная оферта
+            </a>
+            <a
+              href="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block rounded-md px-2.5 py-1.5 text-sm hover:bg-surface"
+            >
+              Политика конфиденциальности
+            </a>
             {process.env.NEXT_PUBLIC_MAIN_SITE_URL && (
               <a
                 href={process.env.NEXT_PUBLIC_MAIN_SITE_URL}
@@ -239,6 +255,24 @@ export function AppShell({
                     <item.icon size={15} /> {item.label}
                   </Link>
                 ))}
+                <div className="my-2 border-t border-line pt-2">
+                  <a
+                    href="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-md px-2 py-2 text-sm text-muted hover:bg-raised hover:text-ink"
+                  >
+                    Публичная оферта
+                  </a>
+                  <a
+                    href="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-md px-2 py-2 text-sm text-muted hover:bg-raised hover:text-ink"
+                  >
+                    Политика конфиденциальности
+                  </a>
+                </div>
                 <form action={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/sign-out`} method="post">
                   <button
                     type="submit"
