@@ -15,7 +15,7 @@ const PLANS: Record<string, PlanDef> = {
   studio: { name: 'Studio', dailyLimit: 10000, limitEnv: 'INFERENCE_DAILY_REQUEST_LIMIT_STUDIO' },
 };
 
-const FREE_PLAN_NAME = 'Developer';
+const FREE_PLAN_NAME = 'Free';
 
 function freeDailyLimit(): number {
   return Number(process.env.INFERENCE_DAILY_REQUEST_LIMIT_FREE || 50);
