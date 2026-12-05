@@ -29,7 +29,7 @@ export default async function BillingPage({
 }) {
   const { user } = await requireUser();
   const [{ billing }, subscription] = await Promise.all([
-    callMainSite<{ billing: BillingRecord }>({ action: 'billing' }).catch(() => ({ billing: {} })),
+    callMainSite<{ billing: BillingRecord }>({ action: 'billing' }).catch((): { billing: BillingRecord } => ({ billing: {} })),
     loadSubscription(user.email),
   ]);
   const { checkout } = await searchParams;
