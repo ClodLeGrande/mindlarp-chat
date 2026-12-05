@@ -31,7 +31,7 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   No per-user API keys.
 - **Subscriptions** — the plan syncs from the site billing record
   (`public.users.billing`) by verified email and sets the daily request limit:
-  Developer 50 · Pro 500 · Plus 2500 · Studio 10000. Shown on the Usage page.
+  Free 50 · Pro 500 · Plus 2500 · Studio 10000. Shown on the Usage page.
 - **Settings** — temperature / top-p / max tokens / global system prompt;
   default model and mode; response language; theme; data export and deletion.
 - **Usage** — per-request token / latency statistics, shared with the console.
