@@ -4,7 +4,6 @@ import { NextResponse, type NextRequest } from 'next/server';
 const PROTECTED_PREFIXES = ['/overview', '/projects', '/skills', '/api-keys', '/usage', '/billing', '/settings'];
 const AUTH_PAGES = ['/sign-in', '/sign-up'];
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
-const MAIN_SITE_ORIGIN = process.env.NEXT_PUBLIC_MAIN_SITE_URL || 'https://mindlarp.com';
 
 function stripBasePath(pathname: string) {
   if (BASE_PATH && (pathname === BASE_PATH || pathname.startsWith(`${BASE_PATH}/`))) {
@@ -18,55 +17,85 @@ function appPath(pathname: string) {
 }
 
 export async function updateSession(request: NextRequest) {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    console.error('Supabase public environment is not configured.');
+    return NextResponse.next({ request });
+  }
+
   let response = NextResponse.next({ request });
   let refreshHeaders: Record<string, string> = {};
-  const projectRef = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split('.')[0];
-  const legacyCookieNames = [...new Set(request.cookies.getAll()
-    .map((cookie) => cookie.name)
-    .filter((name) => name.startsWith(`sb-${projectRef}-auth-token`)))];
+
+  const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
+  const legacyCookieNames = [...new Set(
+    request.cookies
+      .getAll()
+      .map((cookie) => cookie.name)
+      .filter((name) => name.startsWith(`sb-${projectRef}-auth-token`)),
+  )];
+
   const expireLegacyCookies = (target: NextResponse) => {
     for (const name of legacyCookieNames) {
-      // Append a second Set-Cookie header for the parent domain. Do not use
-      // response.cookies.set here: it can replace the host-only cookie with
-      // the same name and silently discard the fresh chat session.
       target.headers.append(
         'Set-Cookie',
         `${name}=; Domain=.mindlarp.com; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Lax`,
       );
     }
   };
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      // Deliberately host-only cookies: chat auth must not leak to sibling apps.
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet, headers) {
-          refreshHeaders = { ...(headers ?? {}) };
-          for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-          response = NextResponse.next({ request });
-          for (const { name, value, options } of cookiesToSet) {
-            const { domain: _ignoredDomain, ...hostOnlyOptions } = options ?? {};
-            response.cookies.set(name, value, hostOnlyOptions);
-          }
-          for (const [name, value] of Object.entries(headers ?? {})) response.headers.set(name, value);
-        },
+
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet, headers) {
+        refreshHeaders = { ...(headers ?? {}) };
+
+        for (const { name, value } of cookiesToSet) {
+          request.cookies.set(name, value);
+        }
+
+        response = NextResponse.next({ request });
+
+        for (const { name, value, options } of cookiesToSet) {
+          // Active sessions are host-only. A sibling app must never receive
+          // this app's auth cookie through Domain=.mindlarp.com.
+          const { domain: _ignoredDomain, ...cookieOptions } = options ?? {};
+          response.cookies.set(name, value, {
+            ...cookieOptions,
+            path: '/',
+            sameSite: 'lax',
+            secure: request.nextUrl.protocol === 'https:',
+          });
+        }
+
+        for (const [name, value] of Object.entries(headers ?? {})) {
+          response.headers.set(name, value);
+        }
       },
     },
-  );
+  });
 
-  const { data: { user } } = await supabase.auth.getUser();
-  // Expire any pre-cutover parent-domain Supabase cookies even when no refresh was needed.
+  // getUser() verifies the user with Supabase Auth and refreshes the session
+  // when needed. Do not treat an unverified local session as authorization.
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error) {
+    console.warn('Supabase session validation failed:', error.message);
+  }
+
   expireLegacyCookies(response);
   const pathname = stripBasePath(request.nextUrl.pathname);
 
   const redirectWithCookies = (url: URL) => {
     const redirectResponse = NextResponse.redirect(url);
-    for (const cookie of response.cookies.getAll()) redirectResponse.cookies.set(cookie);
-    for (const [name, value] of Object.entries(refreshHeaders)) redirectResponse.headers.set(name, value);
+    for (const cookie of response.cookies.getAll()) {
+      redirectResponse.cookies.set(cookie);
+    }
+    for (const [name, value] of Object.entries(refreshHeaders)) {
+      redirectResponse.headers.set(name, value);
+    }
     expireLegacyCookies(redirectResponse);
     return redirectResponse;
   };
@@ -82,6 +111,10 @@ export async function updateSession(request: NextRequest) {
     url.search = '';
     return redirectWithCookies(url);
   }
+
+  // Route-level authorization remains in the app's existing server guards;
+  // middleware only synchronizes and validates the Supabase session.
+  void isProtectedRoute;
 
   return response;
 }
