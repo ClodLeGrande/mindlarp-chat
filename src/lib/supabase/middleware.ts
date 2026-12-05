@@ -76,16 +76,6 @@ export async function updateSession(request: NextRequest) {
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 
-  // Enable this gate only during the coordinated SSO cutover.
-  const ssoRequired = process.env.MINDLARP_SSO_REQUIRED === 'true';
-  const hasLinkedSiteIdentity = Boolean(user?.app_metadata?.mindlarp_site_user_id);
-  if (ssoRequired && isProtectedRoute && !hasLinkedSiteIdentity) {
-    const target = new URL('/api/chat-sso', MAIN_SITE_ORIGIN);
-    const requestedPath = `${request.nextUrl.pathname}${request.nextUrl.search}`;
-    target.searchParams.set('return_to', requestedPath.startsWith('/') && !requestedPath.startsWith('//') ? requestedPath : '/');
-    return redirectWithCookies(target);
-  }
-
   if (user && AUTH_PAGES.includes(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = appPath('/');
