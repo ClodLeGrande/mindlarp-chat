@@ -19,7 +19,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           {children}
           <nav aria-label="Legal documents" className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted">
             <a
-              href="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15"
+              href="https://mindlarp.com/legal/ru/offer"
               target="_blank"
               rel="noopener noreferrer"
               className="underline-offset-4 hover:text-ink hover:underline"
@@ -27,7 +27,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
               Публичная оферта
             </a>
             <a
-              href="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99"
+              href="https://mindlarp.com/legal/ru/privacy"
               target="_blank"
               rel="noopener noreferrer"
               className="underline-offset-4 hover:text-ink hover:underline"
