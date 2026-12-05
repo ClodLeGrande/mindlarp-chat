@@ -148,7 +148,7 @@ export function AppShell({
               Settings
             </Link>
             <a
-              href="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15"
+              href="https://mindlarp.com/legal/ru/offer"
               target="_blank"
               rel="noopener noreferrer"
               className="block rounded-md px-2.5 py-1.5 text-sm hover:bg-surface"
@@ -156,7 +156,7 @@ export function AppShell({
               Публичная оферта
             </a>
             <a
-              href="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99"
+              href="https://mindlarp.com/legal/ru/privacy"
               target="_blank"
               rel="noopener noreferrer"
               className="block rounded-md px-2.5 py-1.5 text-sm hover:bg-surface"
@@ -257,7 +257,7 @@ export function AppShell({
                 ))}
                 <div className="my-2 border-t border-line pt-2">
                   <a
-                    href="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15"
+                    href="https://mindlarp.com/legal/ru/offer"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block rounded-md px-2 py-2 text-sm text-muted hover:bg-raised hover:text-ink"
@@ -265,7 +265,7 @@ export function AppShell({
                     Публичная оферта
                   </a>
                   <a
-                    href="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99"
+                    href="https://mindlarp.com/legal/ru/privacy"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="block rounded-md px-2 py-2 text-sm text-muted hover:bg-raised hover:text-ink"
