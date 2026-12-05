@@ -2,28 +2,45 @@
 
 import { useEffect, useState } from 'react';
 
-const CONSENT_COOKIE = 'mindlarp_consent';
-const CONSENT_VERSION = 'v3';
+const CONSENT_COOKIE = 'mindlarp_consent_v4';
+const CONSENT_VERSION = 'v4';
 const MAX_AGE = 60 * 60 * 24 * 180;
 
 type Choice = 'all' | 'necessary';
 
-function readConsent() {
+function readConsent(): string | null {
   if (typeof document === 'undefined') return null;
-  const entry = document.cookie.split('; ').find((item) => item.startsWith(`${CONSENT_COOKIE}=`));
-  return entry ? decodeURIComponent(entry.split('=').slice(1).join('=')) : null;
+
+  // Prefer a valid current-version value if duplicate host-only cookies exist.
+  const values = document.cookie.split(';').flatMap((part) => {
+    const separator = part.indexOf('=');
+    if (separator < 0 || part.slice(0, separator).trim() !== CONSENT_COOKIE) return [];
+    try {
+      return [decodeURIComponent(part.slice(separator + 1).trim())];
+    } catch {
+      return [];
+    }
+  });
+
+  return values.find((value) =>
+    value === `${CONSENT_VERSION}:all` || value === `${CONSENT_VERSION}:necessary`,
+  ) ?? null;
 }
 
 function saveConsent(choice: Choice) {
-  const value = `${CONSENT_VERSION}:${choice}`;
-  document.cookie = `${CONSENT_COOKIE}=${encodeURIComponent(value)}; Max-Age=${MAX_AGE}; Path=/; Domain=.mindlarp.com; SameSite=Lax; Secure`;
+  const value = encodeURIComponent(`${CONSENT_VERSION}:${choice}`);
+  const attributes = `Max-Age=${MAX_AGE}; Path=/; SameSite=Lax; Secure`;
+
+  // Shared across the apex site and its chat subdomain. The unique v4 name
+  // avoids collisions with any older host-only consent cookie.
+  document.cookie = `${CONSENT_COOKIE}=${value}; ${attributes}; Domain=mindlarp.com`;
 }
 
 export function CookieConsent() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    setVisible(readConsent() !== `${CONSENT_VERSION}:all` && readConsent() !== `${CONSENT_VERSION}:necessary`);
+    setVisible(readConsent() === null);
   }, []);
 
   if (!visible) return null;
@@ -40,11 +57,22 @@ export function CookieConsent() {
       aria-labelledby="cookie-consent-title"
       aria-describedby="cookie-consent-description"
       style={{
-        position: 'fixed', zIndex: 10000, left: 20, right: 20, bottom: 20,
-        maxWidth: 620, marginLeft: 'auto', padding: 24, borderRadius: 16,
-        border: '1px solid rgba(255,255,255,.18)', background: '#111311',
-        color: '#f5f7f5', boxShadow: '0 18px 70px rgba(0,0,0,.48)',
+        position: 'fixed',
+        zIndex: 10000,
+        left: 'max(12px, env(safe-area-inset-left))',
+        right: 'max(12px, env(safe-area-inset-right))',
+        bottom: 'max(12px, env(safe-area-inset-bottom))',
+        width: 'auto',
+        maxWidth: 620,
+        marginLeft: 'auto',
+        padding: 'clamp(16px, 4vw, 24px)',
+        borderRadius: 16,
+        border: '1px solid rgba(255,255,255,.18)',
+        background: '#111311',
+        color: '#f5f7f5',
+        boxShadow: '0 18px 70px rgba(0,0,0,.48)',
         fontFamily: 'inherit',
+        boxSizing: 'border-box',
       }}
     >
       <div style={{ fontSize: 11, letterSpacing: '.12em', textTransform: 'uppercase', color: '#9aa69c', marginBottom: 9 }}>
@@ -54,7 +82,7 @@ export function CookieConsent() {
         Your cookie preferences
       </h2>
       <p id="cookie-consent-description" style={{ fontSize: 14, lineHeight: 1.55, color: '#c2c9c3', margin: '0 0 18px' }}>
-        We use essential cookies to keep the service secure and working. Optional analytics cookies are used only with your permission. You can change your choice at any time.
+        Essential cookies keep the service secure and working. Optional analytics cookies are used only if you accept all. Your choice is stored for 180 days.
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         <button type="button" onClick={() => choose('all')} style={{ border: 0, borderRadius: 9, padding: '11px 16px', background: '#d8f36a', color: '#10130a', fontWeight: 650, cursor: 'pointer' }}>
