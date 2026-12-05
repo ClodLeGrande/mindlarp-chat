@@ -15,7 +15,27 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <p className="text-xs opacity-40">Part of the MindLarp workspace</p>
       </aside>
       <main className="flex flex-1 items-center justify-center px-4 py-10">
-        <div className="w-full max-w-sm">{children}</div>
+        <div className="w-full max-w-sm">
+          {children}
+          <nav aria-label="Legal documents" className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted">
+            <a
+              href="https://telegra.ph/PUBLICHNAYA-OFERTA-08-12-15"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-4 hover:text-ink hover:underline"
+            >
+              Публичная оферта
+            </a>
+            <a
+              href="https://telegra.ph/POLITIKA-KONFIDENCIALNOSTI-08-12-99"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline-offset-4 hover:text-ink hover:underline"
+            >
+              Политика конфиденциальности
+            </a>
+          </nav>
+        </div>
       </main>
     </div>
   );
